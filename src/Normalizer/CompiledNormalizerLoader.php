@@ -10,12 +10,22 @@ use ReflectionClass;
 use Throwable;
 use Waffle\Commons\Serializer\Compiler\NormalizerCompiler;
 
+use function array_key_exists;
+use function array_keys;
+use function basename;
 use function class_exists;
+use function file_get_contents;
 use function getenv;
-use function glob;
+use function hash;
+use function hash_equals;
 use function in_array;
+use function is_array;
 use function is_file;
 use function is_string;
+use function json_decode;
+use function sprintf;
+use function str_contains;
+use function str_ends_with;
 use function strtolower;
 
 /**
@@ -68,9 +78,13 @@ final readonly class CompiledNormalizerLoader
             return $this->interpreted;
         }
 
+        $files = $this->trustedFiles();
+        if ($files === null) {
+            return $this->interpreted;
+        }
+
         try {
-            $files = glob($this->directory . '/*.php');
-            foreach ($files === false ? [] : $files as $file) {
+            foreach ($files as $file) {
                 require_once $file;
             }
 
@@ -101,6 +115,67 @@ final readonly class CompiledNormalizerLoader
         ]);
 
         return new FallbackNormalizerProvider($compiled, $this->interpreted);
+    }
+
+    /**
+     * The files of the build, as its manifest names them, or null (and a warning) when the build cannot be
+     * trusted. Only those files are ever required: each one a plain name in the directory, matching the
+     * SHA-256 the manifest records, and carrying the generated marker. A PHP file dropped next to them never
+     * runs.
+     *
+     * @return list<string>|null
+     */
+    private function trustedFiles(): ?array
+    {
+        $manifestPath = $this->directory . '/' . NormalizerCompiler::MANIFEST;
+        $manifest = is_file($manifestPath) ? file_get_contents($manifestPath) : false;
+        $decoded = [is_string($manifest) ? json_decode($manifest, true, 4) : null];
+        if (!is_array($decoded[0]) || !array_key_exists('files', $decoded[0]) || !is_array($decoded[0]['files'])) {
+            return $this->untrusted('the build has no manifest (' . NormalizerCompiler::MANIFEST . '); rebuild it');
+        }
+
+        $listed = $decoded[0]['files'];
+        $files = [];
+        foreach (array_keys($listed) as $name) {
+            $digest = [$listed[$name] ?? null];
+            if (
+                !is_string($name)
+                || !is_string($digest[0])
+                || !str_ends_with($name, '.php')
+                || basename($name) !== $name
+            ) {
+                continue;
+            }
+
+            $path = $this->directory . '/' . $name;
+            $source = is_file($path) ? file_get_contents($path) : false;
+            if (
+                !is_string($source)
+                || !hash_equals($digest[0], hash('sha256', $source))
+                || !str_contains($source, NormalizerCompiler::GENERATED_MARKER)
+            ) {
+                return $this->untrusted(sprintf('the file "%s" does not match its manifest; rebuild it', $name));
+            }
+
+            $files[] = $path;
+        }
+
+        return $files;
+    }
+
+    /**
+     * @return null Always: the build is not loaded.
+     */
+    private function untrusted(string $why): null
+    {
+        $this->logger->warning(
+            sprintf('The compiled normalizers are not loaded: %s. Falling back to the interpreted serializer.', $why),
+            [
+                'directory' => $this->directory,
+            ],
+        );
+
+        return null;
     }
 
     /**

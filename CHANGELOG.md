@@ -17,11 +17,13 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - M-api-async-01 (MEDIUM, serializer).
 - S-B1-01 (LOW, serializer).
 - M-api-async-04 (LOW, serializer).
+- S-B1-05 (LOW, serializer).
 
 ### Added
 - The interpreted provider now reads each DTO it reaches and each enum it reads once per lookup (through an internal `Normalizer\ShapeGraph`), instead of once per nested value or list element, and only what the payload or the object reaches.
 
 ### Changed
+- **Rebuild the compiled normalizers.** `serializer:compile` writes `serializer-manifest.json` (each generated file's SHA-256), and `CompiledNormalizerLoader` requires only the files it names, each matching its digest and carrying `NormalizerCompiler::GENERATED_MARKER`; a build without a manifest falls back to the interpreted path with a warning. The output directory is created with mode 0755.
 - `JsonCodec` checks its limits when it is built (`maxBytes` at least 1, `maxDepth` from 1 to `MAX_DEPTH`): an `InvalidArgumentException` there, where a depth of 0 made the first request fail with a `ValueError`. It is a `final class` now, its properties still read-only from outside.
 - A list a DTO holds is checked against its `#[ListOf]` when it is written, on the compiled and the interpreted path alike (`Payload::outputList()` / `outputObjectList()`): an element of another kind, `null` included, is a `NormalizerException` naming the field and index, where the compiled path emitted it or failed with a `TypeError`. An int in a float list is written as a float. Regenerate compiled normalizers to pick it up.
 - Every parameter of the decode chain that holds the body is a `#[\SensitiveParameter]`, and `serializer:compile` emits it on the generated `denormalize()`, `fromArray()` and list helpers: regenerate compiled normalizers to pick it up.

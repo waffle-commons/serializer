@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WaffleTests\Commons\Serializer\Normalizer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Waffle\Commons\Serializer\Normalizer\CompiledNormalizerLoader;
 use Waffle\Commons\Serializer\Normalizer\FallbackNormalizerProvider;
@@ -149,5 +150,56 @@ final class CompiledNormalizerLoaderTest extends TestCase
         );
 
         static::assertSame($interpreted, $loader->load());
+    }
+
+    /**
+     * Only the files the manifest names are loaded: a PHP file dropped next to a valid build never runs.
+     */
+    public function testAFileTheManifestDoesNotNameIsNeverLoaded(): void
+    {
+        putenv(CompiledNormalizerLoader::ENV_FLAG . '=1');
+
+        $provider = new CompiledNormalizerLoader(
+            self::FIXTURES . '/stray',
+            'WaffleTests\\Commons\\Serializer\\Aot\\Stray',
+        )->load();
+
+        static::assertInstanceOf(FallbackNormalizerProvider::class, $provider, 'The listed build loads.');
+        static::assertFalse(
+            function_exists('WaffleTests\\Commons\\Serializer\\Aot\\Stray\\ran'),
+            'The stray file never ran.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function untrustedBuilds(): iterable
+    {
+        yield 'no manifest' => ['no-manifest', 'NoManifest', 'no manifest'];
+        yield 'a digest that does not match' => ['tampered', 'Tampered', 'does not match its manifest'];
+        yield 'a file without the generated marker' => ['unmarked', 'Unmarked', 'does not match its manifest'];
+    }
+
+    #[DataProvider('untrustedBuilds')]
+    public function testABuildItCannotTrustFallsBackUnloaded(string $directory, string $namespace, string $why): void
+    {
+        putenv(CompiledNormalizerLoader::ENV_FLAG . '=1');
+        $interpreted = new ShapeNormalizerProvider();
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with($this->stringContains($why));
+
+        $loader = new CompiledNormalizerLoader(
+            self::FIXTURES . '/' . $directory,
+            'WaffleTests\\Commons\\Serializer\\Aot\\' . $namespace,
+            logger: $logger,
+            interpreted: $interpreted,
+        );
+
+        static::assertSame($interpreted, $loader->load());
+        static::assertFalse(
+            class_exists('WaffleTests\\Commons\\Serializer\\Aot\\' . $namespace . '\\CompiledNormalizers', false),
+            'Nothing was loaded.',
+        );
     }
 }

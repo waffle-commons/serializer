@@ -65,6 +65,7 @@ final class NormalizerCompilerTest extends AbstractTestCase
                 'CompiledNormalizers.php',
                 'WaffleTestsCommonsSerializerFixtureClashABC2Normalizer.php',
                 'WaffleTestsCommonsSerializerFixtureClashABCNormalizer.php',
+                'serializer-manifest.json',
             ],
             array_keys($files),
         );
@@ -80,7 +81,7 @@ final class NormalizerCompilerTest extends AbstractTestCase
     {
         $files = new NormalizerCompiler()->compile([], 'App\\Generated', 'Normalizers');
 
-        static::assertSame(['Normalizers.php'], array_keys($files));
+        static::assertSame(['Normalizers.php', 'serializer-manifest.json'], array_keys($files));
         $index = $files['Normalizers.php'] ?? '';
         static::assertStringContainsString("namespace App\\Generated;\n", $index);
         static::assertStringContainsString(
@@ -120,7 +121,7 @@ final class NormalizerCompilerTest extends AbstractTestCase
 
         $files = [];
         foreach ($entries as $entry) {
-            if (!str_ends_with($entry, '.php')) {
+            if (!str_ends_with($entry, '.php') && $entry !== NormalizerCompiler::MANIFEST) {
                 continue;
             }
 

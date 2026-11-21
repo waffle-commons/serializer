@@ -57,6 +57,11 @@ source), one class per file, deterministic, and written to pass Mago's linter an
 console commands) scans `--source` (default `src`) for `#[Dto]` classes and writes their normalizers, one file per
 class and each atomically, to `--output` (default `var/cache/serializer`); a file a previous run generated for a
 DTO that no longer exists is removed, any other file is left alone. At boot,
+It also writes `serializer-manifest.json`, the SHA-256 of each generated file: the loader requires only the files
+the manifest names, each matching its digest and carrying the generated marker, so a PHP file dropped next to them
+never runs, and a build without a manifest (one compiled before beta8) is not loaded until it is rebuilt. Compile at
+build time into a directory the running workers cannot write (created with mode 0755).
+
 `Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
 backed by the interpreted provider for any DTO the build did not cover (`Normalizer\FallbackNormalizerProvider`);
 otherwise — the flag off, the files missing or broken — the interpreted provider, with a log line saying why.

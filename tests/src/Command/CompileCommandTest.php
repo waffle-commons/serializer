@@ -73,6 +73,7 @@ final class CompileCommandTest extends TestCase
                 'CompiledNormalizers.php',
                 'WaffleTestsCommonsSerializerFixtureClashABC2Normalizer.php',
                 'WaffleTestsCommonsSerializerFixtureClashABCNormalizer.php',
+                'serializer-manifest.json',
             ],
             self::files($target),
         );
