@@ -6,7 +6,6 @@ namespace Waffle\Commons\Serializer\Normalizer;
 
 use BackedEnum;
 use IgorPhp\IgorBundle\Attribute\WorkerSafe;
-use ReflectionClass;
 use ReflectionEnum;
 use ReflectionException;
 use Waffle\Commons\Contracts\Attribute\Dto;
@@ -17,8 +16,6 @@ use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
 
 use function array_key_exists;
 use function assert;
-use function class_exists;
-use function enum_exists;
 
 /**
  * The interpreted normalizers of one lookup, each DTO shape and each enum's cases read at most once.
@@ -109,11 +106,8 @@ final class ShapeGraph implements NormalizerProviderInterface
      */
     private function read(string $class): ?DtoShape
     {
-        if (
-            !class_exists($class)
-            || enum_exists($class)
-            || new ReflectionClass($class)->getAttributes(Dto::class) === []
-        ) {
+        // One rule with serializer:compile (M-api-async-09): what the reader does not build is not a DTO here.
+        if (!$this->reader->supports($class)) {
             return null;
         }
 

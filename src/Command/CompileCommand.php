@@ -17,6 +17,7 @@ use Waffle\Commons\Contracts\Console\InputInterface;
 use Waffle\Commons\Contracts\Console\OutputInterface;
 use Waffle\Commons\Serializer\Compiler\NormalizerCompiler;
 use Waffle\Commons\Serializer\Normalizer\CompiledNormalizerLoader;
+use Waffle\Commons\Utils\Dto\Shape\DtoShapeReader;
 use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
 use Waffle\Commons\Utils\File\AtomicFile;
 use Waffle\Commons\Utils\File\PhpLint;
@@ -57,6 +58,7 @@ final readonly class CompileCommand implements CommandInterface
     public function __construct(
         private NormalizerCompiler $compiler = new NormalizerCompiler(),
         private ClassParser $parser = new ClassParser(),
+        private DtoShapeReader $reader = new DtoShapeReader(),
     ) {}
 
     #[\Override]
@@ -103,7 +105,7 @@ final readonly class CompileCommand implements CommandInterface
             return ExitCode::NO_INPUT->value;
         }
 
-        $classes = $this->dtoClasses($source);
+        $classes = $this->dtoClasses($source, $output);
 
         try {
             $files = $this->compiler->compile($classes, $namespace);
@@ -145,7 +147,7 @@ final readonly class CompileCommand implements CommandInterface
      *
      * @return list<class-string>
      */
-    private function dtoClasses(string $directory): array
+    private function dtoClasses(string $directory, OutputInterface $output): array
     {
         $classes = [];
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
@@ -159,6 +161,15 @@ final readonly class CompileCommand implements CommandInterface
 
             $class = $this->parser->className($file->getPathname());
             if (!class_exists($class) || new ReflectionClass($class)->getAttributes(Dto::class) === []) {
+                continue;
+            }
+
+            // One rule with the interpreted provider (M-api-async-09): a #[Dto] the reader does not build (an
+            // enum, an abstract class) is skipped and named, not a reason to fail the whole tree.
+            $reason = $this->reader->whyUnsupported($class);
+            if ($reason !== null) {
+                $output->writeLine(sprintf('Skipped %s: %s.', $class, $reason));
+
                 continue;
             }
 

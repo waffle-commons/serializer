@@ -139,6 +139,34 @@ final class CompileCommandTest extends TestCase
     }
 
     /**
+     * M-api-async-09: what is not a DTO the reader can build (a #[Dto] enum, an abstract #[Dto] class) is skipped
+     * and named, the way the interpreted provider ignores it, instead of aborting the whole build.
+     */
+    public function testSkipsAndNamesWhatIsNotADtoInsteadOfFailing(): void
+    {
+        $target = self::WORK_DIRECTORY . '/mixed';
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => __DIR__ . '/../Fixture/Mixed',
+            'output' => $target,
+        ]), $output);
+
+        static::assertSame(ExitCode::SUCCESS->value, $code, $output->err);
+        static::assertStringContainsString(
+            'Skipped WaffleTests\\Commons\\Serializer\\Fixture\\Mixed\\Base: is not instantiable',
+            $output->out,
+        );
+        static::assertStringContainsString(
+            'Skipped WaffleTests\\Commons\\Serializer\\Fixture\\Mixed\\Kind: is not a class',
+            $output->out,
+        );
+        $compiled = glob($target . '/*Item*.php');
+        static::assertIsArray($compiled);
+        static::assertCount(1, $compiled, 'The one DTO is compiled.');
+    }
+
+    /**
      * A namespace the grammar accepts but PHP does not parse (`namespace` itself) is stopped by the lint: the
      * previous build stays as it was, and no temporary file is left.
      */

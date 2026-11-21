@@ -16,6 +16,9 @@ use Waffle\Commons\Serializer\Normalizer\ShapeGraph;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use WaffleTests\Commons\Serializer\AbstractTestCase;
+use WaffleTests\Commons\Serializer\Fixture\Mixed\Base;
+use WaffleTests\Commons\Serializer\Fixture\Mixed\Item;
+use WaffleTests\Commons\Serializer\Fixture\Mixed\Kind;
 use WaffleTests\Commons\Serializer\Fixture\Order;
 use WaffleTests\Commons\Serializer\Fixture\OrderLine;
 use WaffleTests\Commons\Serializer\Fixture\Status;
@@ -150,6 +153,19 @@ final class ShapeGraphTest extends AbstractTestCase
 
         $this->expectException(NormalizerException::class);
         new ShapeGraph()->get($dto::class);
+    }
+
+    /**
+     * M-api-async-09: the interpreted path and the compiler share one rule, so an abstract #[Dto] class is not a
+     * DTO here either (no normalizer), like a #[Dto] enum.
+     */
+    public function testWhatTheReaderDoesNotSupportHasNoNormalizer(): void
+    {
+        $provider = new ShapeNormalizerProvider();
+
+        static::assertNull($provider->get(Base::class));
+        static::assertNull($provider->get(Kind::class));
+        static::assertNotNull($provider->get(Item::class));
     }
 
     public function testAnEnumItCannotReflectIsALogicError(): void
