@@ -5,71 +5,76 @@ declare(strict_types=1);
 namespace Waffle\Commons\Serializer\Normalizer;
 
 use BackedEnum;
+use IgorPhp\IgorBundle\Attribute\WorkerSafe;
+use ReflectionClass;
 use ReflectionEnum;
 use ReflectionException;
+use Waffle\Commons\Contracts\Attribute\Dto;
 use Waffle\Commons\Serializer\Exception\NormalizerException;
 use Waffle\Commons\Utils\Dto\Shape\DtoShape;
-use Waffle\Commons\Utils\Dto\Shape\Enum\TypeKind;
-use Waffle\Commons\Utils\Dto\Shape\FieldType;
+use Waffle\Commons\Utils\Dto\Shape\DtoShapeReader;
+use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
 
 use function array_key_exists;
 use function assert;
+use function class_exists;
+use function enum_exists;
 
 /**
- * The normalizers of one DTO graph, built from shapes read once.
+ * The interpreted normalizers of one lookup, each DTO shape and each enum's cases read at most once.
  *
- * {@see ShapeNormalizerProvider} reads a DTO and every DTO it reaches in one pass and hands its normalizer
- * this graph, so a nested DTO or a list element never reflects on its class again, and an enum value finds
- * its case among cases read once. It is immutable and built for one lookup: nothing outlives the call that
- * asked for it.
+ * {@see ShapeNormalizerProvider} builds one per lookup and hands it to the normalizer it returns, as the
+ * provider of every nested DTO: a nested value or a list element reads its class on first use only, and finds
+ * an enum's case among cases read once. Only what the payload or the object reaches is read. Nothing is kept
+ * beyond the lookup: the provider builds a new graph each time and never holds one.
+ *
+ * @internal The interpreted path's own memo; applications use {@see ShapeNormalizerProvider}.
  */
-final readonly class ShapeGraph implements NormalizerProviderInterface
+final class ShapeGraph implements NormalizerProviderInterface
 {
-    /**
-     * @param array<class-string, DtoShape>    $shapes Keyed by class name.
-     * @param array<string, list<BackedEnum>> $cases  The cases of the enums the shapes read, keyed by enum.
-     */
+    /** @var array<string, DtoShape|null> The shapes read so far; null for a class that is not a DTO. */
+    private array $shapes = [];
+
+    /** @var array<string, list<BackedEnum>> The cases read so far, by enum. */
+    private array $cases = [];
+
     public function __construct(
-        private array $shapes,
-        private array $cases = [],
+        private readonly DtoShapeReader $reader = new DtoShapeReader(),
     ) {}
 
     /**
-     * The graph of these shapes, with the cases of every enum their inputs read, each enum reflected once.
-     *
-     * @param array<class-string, DtoShape> $shapes
-     *
-     * @throws NormalizerException When an enum cannot be reflected.
+     * @throws NormalizerException When the class is a `#[Dto]` the serializer cannot represent.
      */
-    public static function of(array $shapes): self
+    #[\Override]
+    #[WorkerSafe(
+        reason: 'a memo of one lookup: ShapeNormalizerProvider builds a graph per get() and keeps none, so nothing outlives the call',
+    )]
+    public function get(string $class): ?DtoNormalizerInterface
     {
-        $cases = [];
-        foreach ($shapes as $shape) {
-            foreach ($shape->inputs as $input) {
-                $type = $input->type;
-                while ($type->kind === TypeKind::List && $type->item instanceof FieldType) {
-                    $type = $type->item;
-                }
-
-                if ($type->kind !== TypeKind::Enum || $type->class === null || array_key_exists($type->class, $cases)) {
-                    continue;
-                }
-
-                $cases[$type->class] = self::readCases($type->class);
-            }
+        if (!array_key_exists($class, $this->shapes)) {
+            $this->shapes[$class] = $this->read($class);
         }
 
-        return new self($shapes, $cases);
+        $shape = $this->shapes[$class];
+
+        return $shape === null ? null : new ShapeNormalizer($shape, $this);
     }
 
     /**
-     * The cases of a backed enum, read once by the graph, or null when the graph did not read it.
+     * The cases of a backed enum, read once per graph.
      *
-     * @return list<BackedEnum>|null
+     * @param class-string $enum
+     *
+     * @return list<BackedEnum>
+     *
+     * @throws NormalizerException When the enum cannot be reflected.
      */
-    public function cases(string $enum): ?array
+    #[WorkerSafe(
+        reason: 'a memo of one lookup: ShapeNormalizerProvider builds a graph per get() and keeps none, so nothing outlives the call',
+    )]
+    public function cases(string $enum): array
     {
-        return $this->cases[$enum] ?? null;
+        return $this->cases[$enum] ??= self::readCases($enum);
     }
 
     /**
@@ -99,9 +104,23 @@ final readonly class ShapeGraph implements NormalizerProviderInterface
         return $cases;
     }
 
-    #[\Override]
-    public function get(string $class): ?DtoNormalizerInterface
+    /**
+     * @throws NormalizerException
+     */
+    private function read(string $class): ?DtoShape
     {
-        return array_key_exists($class, $this->shapes) ? new ShapeNormalizer($this->shapes[$class], $this) : null;
+        if (
+            !class_exists($class)
+            || enum_exists($class)
+            || new ReflectionClass($class)->getAttributes(Dto::class) === []
+        ) {
+            return null;
+        }
+
+        try {
+            return $this->reader->read($class);
+        } catch (UnsupportedDtoShapeException $exception) {
+            throw NormalizerException::unsupported($exception);
+        }
     }
 }

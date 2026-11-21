@@ -15,10 +15,9 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-B2-03 (LOW, serializer).
 
 ### Added
-- `Normalizer\ShapeGraph`: the interpreted provider now reads a DTO's shape graph once per lookup (each DTO it reaches, each enum it reads), instead of once per nested value or list element.
+- The interpreted provider now reads each DTO it reaches and each enum it reads once per lookup (through an internal `Normalizer\ShapeGraph`), instead of once per nested value or list element, and only what the payload or the object reaches.
 
 ### Changed
-- A DTO whose graph reaches a shape the serializer cannot represent now fails at the interpreted provider's lookup, as it does at compile time, instead of when the field is first used.
 - A `set` hook or a DTO constructor that throws a plain `InvalidArgumentException` now gives a generic 422 message; only a `ValidationExceptionInterface` (RFC-011) gives the client its own message. The original stays its previous exception.
 - CI: TruffleHog v3.100.0 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
 - Development dependencies: PHPUnit 12.5.45, psalm 6.20.13 and igor-php `^0.11.0`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.

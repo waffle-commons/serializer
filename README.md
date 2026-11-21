@@ -45,7 +45,7 @@ $json = $serializer->serialize($receipt);                     // DTO → JSON
 | Provider | When | How |
 | :--- | :--- | :--- |
 | The generated index (`NormalizerCompiler`) | production | One generated `final readonly` class per DTO: plain property reads out, a plain constructor call in. No reflection at request time. |
-| `Normalizer\ShapeNormalizerProvider` | development | Reads the DTO's shape graph on demand, once per lookup (each DTO it reaches and each enum it reads, once), and normalizes by reflection. No build step. |
+| `Normalizer\ShapeNormalizerProvider` | development | Reads the DTO shape on demand, each DTO and enum a lookup reaches once, and normalizes by reflection. No build step. |
 
 Both run every check through `Normalizer\Payload`, so they accept, reject and word errors identically. The test
 suite holds them to it on every case. `NormalizerCompiler::compile()` returns the generated files (file name →

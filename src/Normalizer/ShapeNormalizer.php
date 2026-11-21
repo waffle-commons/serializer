@@ -170,8 +170,8 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
     }
 
     /**
-     * The enum's cases: from the graph, which read them once for the whole call,
-     * else by reflection (a normalizer built on another provider).
+     * The enum's cases: from the graph, which reads them once per lookup, else by
+     * reflection (a normalizer built on another provider).
      *
      * @return list<BackedEnum>
      *
@@ -182,9 +182,9 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
         $enum = $type->class;
         assert($enum !== null, 'An enum field names its enum.');
 
-        $known = $this->normalizers instanceof ShapeGraph ? $this->normalizers->cases($enum) : null;
-
-        return $known ?? ShapeGraph::readCases($enum);
+        return $this->normalizers instanceof ShapeGraph
+            ? $this->normalizers->cases($enum)
+            : ShapeGraph::readCases($enum);
     }
 
     /**
