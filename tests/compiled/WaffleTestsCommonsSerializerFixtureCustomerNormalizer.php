@@ -51,7 +51,6 @@ final readonly class WaffleTestsCommonsSerializerFixtureCustomerNormalizer imple
     {
         return [
             'email' => $dto->email,
-            'passwordHash' => $dto->passwordHash,
             'display' => $dto->display,
             'id' => $dto->id,
             'nickname' => $dto->nickname,

@@ -15,6 +15,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-B2-03 (LOW, serializer).
 - M-api-async-03 (LOW, serializer).
 - M-api-async-01 (MEDIUM, serializer).
+- S-B1-01 (LOW, serializer).
 
 ### Added
 - The interpreted provider now reads each DTO it reaches and each enum it reads once per lookup (through an internal `Normalizer\ShapeGraph`), instead of once per nested value or list element, and only what the payload or the object reaches.
