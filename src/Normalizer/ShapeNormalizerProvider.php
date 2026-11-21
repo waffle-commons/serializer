@@ -10,6 +10,7 @@ use Waffle\Commons\Serializer\Exception\NormalizerException;
 use Waffle\Commons\Utils\Dto\Shape\DtoShapeReader;
 use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
 
+use function array_key_first;
 use function class_exists;
 use function enum_exists;
 
@@ -17,9 +18,13 @@ use function enum_exists;
  * Hands out a {@see ShapeNormalizer} for any `#[Dto]` class, reading its shape
  * on demand: the development path, with no build step.
  *
- * It caches nothing, so each lookup reflects on the class again. That is fine in
- * development, and nothing survives a worker request. In production, compile the
- * normalizers with `serializer:compile` and serve the generated index instead.
+ * Each lookup reads the class and every DTO it reaches once, into a
+ * {@see ShapeGraph} its nested normalizers come from, so a nested value or a list
+ * element never reflects again. It caches nothing between lookups, so nothing
+ * survives a worker request. A DTO that reaches a shape the serializer cannot
+ * represent fails at the lookup, as it does at compile time. In production,
+ * compile the normalizers with `serializer:compile` and serve the generated
+ * index instead.
  */
 final readonly class ShapeNormalizerProvider implements NormalizerProviderInterface
 {
@@ -42,9 +47,14 @@ final readonly class ShapeNormalizerProvider implements NormalizerProviderInterf
         }
 
         try {
-            return new ShapeNormalizer($this->reader->read($class), $this);
+            $shapes = $this->reader->readGraph($class);
         } catch (UnsupportedDtoShapeException $exception) {
             throw NormalizerException::unsupported($exception);
         }
+
+        // The root comes first, under its declared name.
+        $root = array_key_first($shapes);
+
+        return $root === null ? null : ShapeGraph::of($shapes)->get($root);
     }
 }

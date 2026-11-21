@@ -7,7 +7,6 @@ namespace Waffle\Commons\Serializer\Normalizer;
 use BackedEnum;
 use InvalidArgumentException;
 use ReflectionClass;
-use ReflectionEnum;
 use ReflectionException;
 use ReflectionObject;
 use ReflectionProperty;
@@ -148,8 +147,8 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
     }
 
     /**
-     * The case whose backing value the payload carries, found by reflection:
-     * the compiled normalizers call `Enum::tryFrom()` on the concrete enum.
+     * The case whose backing value the payload carries: the compiled normalizers
+     * call `Enum::tryFrom()` on the concrete enum.
      *
      * @throws InvalidPayloadException
      * @throws NormalizerException
@@ -171,6 +170,9 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
     }
 
     /**
+     * The enum's cases: from the graph, which read them once for the whole call,
+     * else by reflection (a normalizer built on another provider).
+     *
      * @return list<BackedEnum>
      *
      * @throws NormalizerException
@@ -180,20 +182,9 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
         $enum = $type->class;
         assert($enum !== null, 'An enum field names its enum.');
 
-        try {
-            $reflection = new ReflectionEnum($enum);
-        } catch (ReflectionException $exception) {
-            throw NormalizerException::unbuildable($enum, $exception);
-        }
+        $known = $this->normalizers instanceof ShapeGraph ? $this->normalizers->cases($enum) : null;
 
-        $cases = [];
-        foreach ($reflection->getCases() as $case) {
-            $instance = $case->getValue();
-            assert($instance instanceof BackedEnum, 'The shape types a backed enum.');
-            $cases[] = $instance;
-        }
-
-        return $cases;
+        return $known ?? ShapeGraph::readCases($enum);
     }
 
     /**
