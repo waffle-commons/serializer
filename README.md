@@ -66,6 +66,9 @@ rewrite it too. So compile at build time into a directory the running workers ca
 it; the default `var/cache/serializer` is writable by the workers in the skeleton's production image, so override
 `--output` there. The command creates a missing directory with mode 0755; it leaves an existing one as it is.
 
+Run `serializer:compile` (like the Maker) with the `php` CLI: each generated file is linted with `php -l`, and the
+lint refuses `frankenphp php-cli`, whose `-l` runs the file instead of checking it, so the command would fail closed.
+
 At boot, `Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
 backed by the interpreted provider for any DTO the build did not cover (`Normalizer\FallbackNormalizerProvider`);
 otherwise — the flag off, the files missing or broken — the interpreted provider, with a log line saying why.
