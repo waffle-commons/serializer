@@ -269,6 +269,8 @@ final readonly class Payload
      * it, so they emit and refuse the same lists. An int in a float list is a
      * float, as PHP makes it for a typed float property.
      *
+     * @internal Called by the generated normalizers and ShapeNormalizer; not an application API.
+     *
      * @param string $field The list's property, for the message.
      *
      * @return list<int|float|string|bool>
@@ -303,6 +305,8 @@ final readonly class Payload
     /**
      * The elements of an enum or DTO list a DTO holds, each checked to be an
      * instance of the class its #[ListOf] declares.
+     *
+     * @internal Called by the generated normalizers and ShapeNormalizer; not an application API.
      *
      * @template T of object
      *
