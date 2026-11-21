@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Waffle\Commons\Serializer\Json;
 
+use InvalidArgumentException;
 use JsonException;
 use stdClass;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
@@ -17,6 +18,7 @@ use function json_encode;
 use function json_last_error;
 use function json_last_error_msg;
 use function json_validate;
+use function sprintf;
 use function strlen;
 
 /**
@@ -31,18 +33,56 @@ use function strlen;
  * Encoding keeps a float's fraction (`2.0` stays `2.0`), and writes Unicode and
  * slashes unescaped: the output is UTF-8 JSON.
  */
-final readonly class JsonCodec
+final class JsonCodec
 {
     public const int DEFAULT_MAX_BYTES = 1_048_576;
     public const int DEFAULT_MAX_DEPTH = 64;
 
+    /** The deepest nesting json_decode() accepts. */
+    public const int MAX_DEPTH = 2_147_483_647;
+
     /**
-     * @param positive-int $maxBytes The longest body decoded, in bytes.
-     * @param positive-int $maxDepth The deepest nesting decoded.
+     * The limits are checked here, when the codec is built: a depth of 0 would make every decode throw an
+     * untranslated ValueError, and a byte limit of 0 would refuse every body.
+     *
+     * @param int $maxBytes The longest body decoded, in bytes: at least 1.
+     * @param int $maxDepth The deepest nesting decoded: from 1 to MAX_DEPTH.
+     *
+     * @throws InvalidArgumentException When a limit is out of range.
      */
     public function __construct(
-        public private(set) int $maxBytes = self::DEFAULT_MAX_BYTES,
-        public private(set) int $maxDepth = self::DEFAULT_MAX_DEPTH,
+        public private(set) int $maxBytes = self::DEFAULT_MAX_BYTES {
+            set(int $value) {
+                if ($value < 1) {
+                    throw new InvalidArgumentException(sprintf(
+                        "The JSON codec's maxBytes must be at least 1, %d given.",
+                        $value,
+                    ));
+                }
+
+                $this->maxBytes = $value;
+            }
+        },
+        public private(set) int $maxDepth = self::DEFAULT_MAX_DEPTH {
+            set(int $value) {
+                if ($value < 1) {
+                    throw new InvalidArgumentException(sprintf(
+                        "The JSON codec's maxDepth must be at least 1, %d given.",
+                        $value,
+                    ));
+                }
+
+                if ($value > self::MAX_DEPTH) {
+                    throw new InvalidArgumentException(sprintf(
+                        "The JSON codec's maxDepth must be at most %d, %d given.",
+                        self::MAX_DEPTH,
+                        $value,
+                    ));
+                }
+
+                $this->maxDepth = $value;
+            }
+        },
     ) {}
 
     /**
