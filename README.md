@@ -34,7 +34,8 @@ $json = $serializer->serialize($receipt);                     // DTO → JSON
   Nothing writes a property directly.
 - **Out:** every readable property (`get` hooks run, write-only virtual properties are skipped). **In:** the
   constructor parameters. So a credential never sits in a public property: a `password` that comes in is kept in a
-  private property, or out of the DTO altogether. When what comes in and what goes out differ, give each its own DTO.
+  private property, or out of the DTO altogether, and no public `get` hook computes anything from it (a hooked
+  property is written too). When what comes in and what goes out differ, give each its own DTO.
 - **Types:** `int`, `float` (an integer is accepted), `string`, `bool`, backed enums (as their backing value),
   nested `#[Dto]`s and lists declared with `#[ListOf]`, each optionally nullable.
 - **Keys** are the property and parameter names, unchanged. An unknown key is ignored. An absent key takes the

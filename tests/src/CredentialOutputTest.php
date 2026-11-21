@@ -27,13 +27,44 @@ final class CredentialOutputTest extends AbstractTestCase
             'interpreted' => new ShapeNormalizerProvider(),
         ] as $path => $normalizers) {
             $serializer = new Serializer($normalizers);
-            $json = $serializer->serialize($serializer->deserialize($body, Customer::class));
+            $customer = $serializer->deserialize($body, Customer::class);
+            static::assertTrue($customer->verifies($needle), $path . ': the credential is kept, inside.');
+            $json = $serializer->serialize($customer);
 
             static::assertStringNotContainsString($needle, $json, $path);
             static::assertStringNotContainsString(hash('sha256', $needle), $json, $path);
-            static::assertStringNotContainsString('$2y$', $json, $path . ': no password_hash() output either.');
+            // Whatever the algorithm or the field name: no value written verifies against the password.
+            foreach (self::strings(json_decode($json, true)) as $value) {
+                static::assertFalse(password_verify($needle, $value), $path . ': a hash of the password went out.');
+            }
             static::assertStringNotContainsStringIgnoringCase('password', $json, $path);
             static::assertStringNotContainsString('"alias"', $json, $path . ': a write-only field is never written.');
         }
+    }
+
+    /**
+     * Every string in a decoded JSON value, at any depth.
+     *
+     * @return list<string>
+     */
+    private static function strings(string|int|float|bool|array|null $value): array
+    {
+        if (is_string($value)) {
+            return [$value];
+        }
+
+        if (!is_array($value)) {
+            return [];
+        }
+
+        $strings = [];
+        foreach (array_keys($value) as $key) {
+            $item = [$value[$key] ?? null];
+            if (is_string($item[0]) || is_array($item[0])) {
+                $strings = [...$strings, ...self::strings($item[0])];
+            }
+        }
+
+        return $strings;
     }
 }
