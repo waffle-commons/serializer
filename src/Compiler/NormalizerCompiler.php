@@ -221,9 +221,18 @@ final readonly class NormalizerCompiler
             );
         }
 
+        // A DTO without outputs emits `[]` and never throws; any other may hold a list, directly or nested.
         $lines = [
             '    /**',
             '     * @return array<string, int|float|string|bool|array|\\stdClass|null>',
+            ...(
+                $shape->outputs === []
+                    ? []
+                    : [
+                        '     *',
+                        '     * @throws NormalizerException When a list the DTO holds has an element of another kind than declared.',
+                    ]
+            ),
             '     */',
             sprintf('    public static function toArray(\\%s $dto): array', $shape->class),
             '    {',
@@ -265,7 +274,7 @@ final readonly class NormalizerCompiler
         }
 
         if (!$type->nullable || $type->kind !== TypeKind::Dto && $type->kind !== TypeKind::List) {
-            return $this->encode($read, $type, $shapes, $names, $functions);
+            return $this->encode($read, $output->name, $type, $shapes, $names, $functions);
         }
 
         // A nullable object or list is read once into a local, so a `get` hook
@@ -273,7 +282,11 @@ final readonly class NormalizerCompiler
         $local = '$' . $output->name . 'Value';
         $locals[] = sprintf('%s = %s;', $local, $read);
 
-        return sprintf('%s === null ? null : %s', $local, $this->encode($local, $type, $shapes, $names, $functions));
+        return sprintf(
+            '%s === null ? null : %s',
+            $local,
+            $this->encode($local, $output->name, $type, $shapes, $names, $functions),
+        );
     }
 
     /**
@@ -283,13 +296,19 @@ final readonly class NormalizerCompiler
      * @param array<class-string, string>   $names
      * @param list<string>                  $functions
      */
-    private function encode(string $value, FieldType $type, array $shapes, array $names, array &$functions): string
-    {
+    private function encode(
+        string $value,
+        string $field,
+        FieldType $type,
+        array $shapes,
+        array $names,
+        array &$functions,
+    ): string {
         return match ($type->kind) {
             TypeKind::Int, TypeKind::Float, TypeKind::String, TypeKind::Bool => $value,
             TypeKind::Enum => $value . '->value',
             TypeKind::Dto => $this->encodeDto($value, $type, $shapes, $names),
-            TypeKind::List => $this->encodeList($value, $type, $shapes, $names, $functions),
+            TypeKind::List => $this->encodeList($value, $field, $type, $shapes, $names, $functions),
         };
     }
 
@@ -313,11 +332,31 @@ final readonly class NormalizerCompiler
      * @param array<class-string, string>   $names
      * @param list<string>                  $functions
      */
-    private function encodeList(string $value, FieldType $type, array $shapes, array $names, array &$functions): string
-    {
+    private function encodeList(
+        string $value,
+        string $field,
+        FieldType $type,
+        array $shapes,
+        array $names,
+        array &$functions,
+    ): string {
         $item = $this->itemOf($type);
-        $this->uses($functions, 'array_values');
-        $list = sprintf('array_values(%s)', $value);
+        // The elements are checked against the declared kind, as the interpreted path does: PHP does not
+        // enforce #[ListOf] on a DTO the application builds.
+        $list = $item->kind->isScalar()
+            ? sprintf(
+                'Payload::outputList(%s, %s, \\%s::%s)',
+                $value,
+                var_export($field, true),
+                TypeKind::class,
+                $item->kind->name,
+            )
+            : sprintf(
+                'Payload::outputObjectList(%s, %s, \\%s::class)',
+                $value,
+                var_export($field, true),
+                $this->classOf($item),
+            );
 
         if ($item->kind->isScalar()) {
             return $list;

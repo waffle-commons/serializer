@@ -42,6 +42,8 @@ final readonly class WaffleTestsCommonsSerializerFixtureClashABC2Normalizer impl
 
     /**
      * @return array<string, int|float|string|bool|array|\stdClass|null>
+     *
+     * @throws NormalizerException When a list the DTO holds has an element of another kind than declared.
      */
     public static function toArray(\WaffleTests\Commons\Serializer\Fixture\Clash\A\BC $dto): array
     {

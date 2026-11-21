@@ -8,11 +8,14 @@ use BackedEnum;
 use InvalidArgumentException;
 use Waffle\Commons\Contracts\Exception\Validation\ValidationExceptionInterface;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
+use Waffle\Commons\Serializer\Exception\NormalizerException;
+use Waffle\Commons\Utils\Dto\Shape\Enum\TypeKind;
 
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function get_debug_type;
 use function implode;
 use function is_array;
 use function is_bool;
@@ -258,6 +261,77 @@ final readonly class Payload
             sprintf('Field "%s" must be one of %s.', $field, implode(', ', $values)),
             $field,
         );
+    }
+
+    /**
+     * The elements of a scalar list a DTO holds, each checked against the kind
+     * its #[ListOf] declares, which PHP does not enforce. Both normalizers call
+     * it, so they emit and refuse the same lists. An int in a float list is a
+     * float, as PHP makes it for a typed float property.
+     *
+     * @param string $field The list's property, for the message.
+     *
+     * @return list<int|float|string|bool>
+     *
+     * @throws NormalizerException When an element is not of the declared kind (null included).
+     */
+    public static function outputList(array $items, string $field, TypeKind $kind): array
+    {
+        $list = [];
+        $position = 0;
+        foreach (array_keys($items) as $key) {
+            // The element is kept in a one-element list and narrowed in place, never bound on its own.
+            $element = [$items[$key] ?? null];
+            $list[] = match (true) {
+                $kind === TypeKind::Int && is_int($element[0]) => $element[0],
+                $kind === TypeKind::Float && is_float($element[0]) => $element[0],
+                $kind === TypeKind::Float && is_int($element[0]) => (float) $element[0],
+                $kind === TypeKind::String && is_string($element[0]) => $element[0],
+                $kind === TypeKind::Bool && is_bool($element[0]) => $element[0],
+                default => throw NormalizerException::listElement(
+                    self::path($field, $position),
+                    $kind->value,
+                    get_debug_type($element[0]),
+                ),
+            };
+            ++$position;
+        }
+
+        return $list;
+    }
+
+    /**
+     * The elements of an enum or DTO list a DTO holds, each checked to be an
+     * instance of the class its #[ListOf] declares.
+     *
+     * @template T of object
+     *
+     * @param string          $field The list's property, for the message.
+     * @param class-string<T> $class
+     *
+     * @return list<T>
+     *
+     * @throws NormalizerException When an element is not an instance of the class (null included).
+     */
+    public static function outputObjectList(array $items, string $field, string $class): array
+    {
+        $list = [];
+        $position = 0;
+        foreach (array_keys($items) as $key) {
+            $element = [$items[$key] ?? null];
+            if (!$element[0] instanceof $class) {
+                throw NormalizerException::listElement(
+                    self::path($field, $position),
+                    $class,
+                    get_debug_type($element[0]),
+                );
+            }
+
+            $list[] = $element[0];
+            ++$position;
+        }
+
+        return $list;
     }
 
     /**

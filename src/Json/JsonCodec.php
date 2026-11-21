@@ -65,13 +65,9 @@ final readonly class JsonCodec
             throw new MalformedPayloadException(new JsonException(json_last_error_msg(), json_last_error()));
         }
 
-        try {
-            // json_decode() returns its result untyped: it is kept in a one-element
-            // list and narrowed in place, never bound on its own.
-            $decoded = [json_decode($json, true, $this->maxDepth, JSON_THROW_ON_ERROR)];
-        } catch (JsonException $exception) {
-            throw new MalformedPayloadException($exception);
-        }
+        // Valid JSON within the depth, so it decodes. json_decode() returns its result
+        // untyped: it is kept in a one-element list and narrowed in place.
+        $decoded = [json_decode($json, true, $this->maxDepth)];
 
         // `{}` decodes to `[]`: an empty array is the empty object.
         if (!is_array($decoded[0]) || $decoded[0] !== [] && array_is_list($decoded[0])) {

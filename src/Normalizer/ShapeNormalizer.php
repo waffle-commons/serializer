@@ -319,7 +319,9 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
         $item = $type->item;
         assert($item !== null && array_key_exists($key, $values) && is_array($values[$key]), 'A list field.');
 
-        $items = $values[$key];
+        $items = $item->kind->isScalar() || $item->class === null
+            ? Payload::outputList($values[$key], (string) $key, $item->kind)
+            : Payload::outputObjectList($values[$key], (string) $key, $item->class);
         $list = [];
         foreach (array_keys($items) as $index) {
             $list[] = $this->toJson($items, $index, $item);
