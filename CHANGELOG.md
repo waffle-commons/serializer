@@ -13,11 +13,13 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-B1-08 (LOW, queue).
 - S-B1-04 (LOW, serializer).
 - S-B2-03 (LOW, serializer).
+- M-api-async-03 (LOW, serializer).
 
 ### Added
 - The interpreted provider now reads each DTO it reaches and each enum it reads once per lookup (through an internal `Normalizer\ShapeGraph`), instead of once per nested value or list element, and only what the payload or the object reaches.
 
 ### Changed
+- Every parameter of the decode chain that holds the body is a `#[\SensitiveParameter]`, and `serializer:compile` emits it on the generated `denormalize()`, `fromArray()` and list helpers: regenerate compiled normalizers to pick it up.
 - A `set` hook or a DTO constructor that throws a plain `InvalidArgumentException` now gives a generic 422 message; only a `ValidationExceptionInterface` (RFC-011) gives the client its own message. The original stays its previous exception.
 - CI: TruffleHog v3.100.0 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
 - Development dependencies: PHPUnit 12.5.45, psalm 6.20.13 and igor-php `^0.11.0`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.

@@ -66,7 +66,7 @@ final readonly class Payload
     /**
      * @throws InvalidPayloadException
      */
-    public static function int(array $data, string|int $key, string $path): int
+    public static function int(#[\SensitiveParameter] array $data, string|int $key, string $path): int
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -84,7 +84,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function float(array $data, string|int $key, string $path): float
+    public static function float(#[\SensitiveParameter] array $data, string|int $key, string $path): float
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -104,7 +104,7 @@ final readonly class Payload
     /**
      * @throws InvalidPayloadException
      */
-    public static function string(array $data, string|int $key, string $path): string
+    public static function string(#[\SensitiveParameter] array $data, string|int $key, string $path): string
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -120,7 +120,7 @@ final readonly class Payload
     /**
      * @throws InvalidPayloadException
      */
-    public static function bool(array $data, string|int $key, string $path): bool
+    public static function bool(#[\SensitiveParameter] array $data, string|int $key, string $path): bool
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -139,7 +139,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function object(array $data, string|int $key, string $path): array
+    public static function object(#[\SensitiveParameter] array $data, string|int $key, string $path): array
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -157,7 +157,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function list(array $data, string|int $key, string $path): array
+    public static function list(#[\SensitiveParameter] array $data, string|int $key, string $path): array
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -175,7 +175,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function intList(array $data, string $key, string $path): array
+    public static function intList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -193,7 +193,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function floatList(array $data, string $key, string $path): array
+    public static function floatList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -211,7 +211,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function stringList(array $data, string $key, string $path): array
+    public static function stringList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -229,7 +229,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function boolList(array $data, string $key, string $path): array
+    public static function boolList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -306,6 +306,7 @@ final readonly class Payload
     }
 
     private static function mistyped(
+        #[\SensitiveParameter]
         array $data,
         string|int $key,
         string $expected,
@@ -322,7 +323,7 @@ final readonly class Payload
     /**
      * The JSON type of `$data[$key]`, in the words of the error messages.
      */
-    private static function typeOf(array $data, string|int $key): string
+    private static function typeOf(#[\SensitiveParameter] array $data, string|int $key): string
     {
         return match (true) {
             !array_key_exists($key, $data), $data[$key] === null => 'null',

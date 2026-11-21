@@ -86,7 +86,7 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
      * @throws NormalizerException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): object
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): object
     {
         $arguments = [];
         foreach ($this->shape->inputs as $input) {
@@ -108,6 +108,9 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
         }
 
         try {
+            // ReflectionClass::newInstance() is an internal frame: with trace arguments recorded, it
+            // holds the constructor's arguments whatever the DTO marks. The compiled normalizers (the
+            // production path) call the constructor directly and have no such frame.
             return new ReflectionClass($this->shape->class)->newInstance(...$arguments);
         } catch (ValidationExceptionInterface|InvalidArgumentException $exception) {
             throw Payload::rejected($exception, $path);
@@ -123,6 +126,7 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
      * @throws NormalizerException
      */
     private function fromJson(
+        #[\SensitiveParameter]
         array $data,
         string|int $key,
         FieldType $type,
@@ -153,8 +157,13 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
      * @throws InvalidPayloadException
      * @throws NormalizerException
      */
-    private function enumFromJson(array $data, string|int $key, FieldType $type, string $path): BackedEnum
-    {
+    private function enumFromJson(
+        #[\SensitiveParameter]
+        array $data,
+        string|int $key,
+        FieldType $type,
+        string $path,
+    ): BackedEnum {
         $backing = $type->backing === TypeKind::Int
             ? Payload::int($data, $key, $path)
             : Payload::string($data, $key, $path);
@@ -193,8 +202,13 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
      * @throws InvalidPayloadException
      * @throws NormalizerException
      */
-    private function listFromJson(array $data, string|int $key, FieldType $type, string $path): array
-    {
+    private function listFromJson(
+        #[\SensitiveParameter]
+        array $data,
+        string|int $key,
+        FieldType $type,
+        string $path,
+    ): array {
         $item = $type->item;
         assert($item !== null, 'The shape types a list element.');
 

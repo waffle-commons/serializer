@@ -35,7 +35,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureClashABC2Normalizer impl
      * @throws InvalidPayloadException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Clash\A\BC
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Clash\A\BC
     {
         return self::fromArray($data, $path);
     }
@@ -53,7 +53,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureClashABC2Normalizer impl
     /**
      * @throws InvalidPayloadException
      */
-    public static function fromArray(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Clash\A\BC
+    public static function fromArray(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Clash\A\BC
     {
         try {
             return new \WaffleTests\Commons\Serializer\Fixture\Clash\A\BC(

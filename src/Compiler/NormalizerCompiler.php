@@ -180,7 +180,10 @@ final readonly class NormalizerCompiler
             '     * @throws InvalidPayloadException',
             '     */',
             '    #[\\Override]',
-            sprintf("    public function denormalize(array \$data, string \$path = ''): %s", $dto),
+            sprintf(
+                "    public function denormalize(#[\\SensitiveParameter] array \$data, string \$path = ''): %s",
+                $dto,
+            ),
             '    {',
             '        return self::fromArray($data, $path);',
             '    }',
@@ -356,7 +359,10 @@ final readonly class NormalizerCompiler
             '    /**',
             '     * @throws InvalidPayloadException',
             '     */',
-            sprintf("    public static function fromArray(array \$data, string \$path = ''): \\%s", $shape->class),
+            sprintf(
+                "    public static function fromArray(#[\\SensitiveParameter] array \$data, string \$path = ''): \\%s",
+                $shape->class,
+            ),
             '    {',
             '        try {',
         ];
@@ -453,7 +459,10 @@ final readonly class NormalizerCompiler
             '     *',
             '     * @throws InvalidPayloadException',
             '     */',
-            sprintf('    private static function %s(array $data, string $path): array', $helper),
+            sprintf(
+                '    private static function %s(#[\\SensitiveParameter] array $data, string $path): array',
+                $helper,
+            ),
             '    {',
             sprintf('        $items = Payload::list($data, %s, $path);', $key),
             sprintf('        $field = Payload::path($path, %s);', $key),

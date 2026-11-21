@@ -40,7 +40,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureOrderNormalizer implemen
      * @throws InvalidPayloadException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Order
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Order
     {
         return self::fromArray($data, $path);
     }
@@ -67,7 +67,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureOrderNormalizer implemen
     /**
      * @throws InvalidPayloadException
      */
-    public static function fromArray(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Order
+    public static function fromArray(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Order
     {
         try {
             return new \WaffleTests\Commons\Serializer\Fixture\Order(
@@ -90,7 +90,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureOrderNormalizer implemen
      *
      * @throws InvalidPayloadException
      */
-    private static function listOfLines(array $data, string $path): array
+    private static function listOfLines(#[\SensitiveParameter] array $data, string $path): array
     {
         $items = Payload::list($data, 'lines', $path);
         $field = Payload::path($path, 'lines');
@@ -108,7 +108,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureOrderNormalizer implemen
      *
      * @throws InvalidPayloadException
      */
-    private static function listOfHistory(array $data, string $path): array
+    private static function listOfHistory(#[\SensitiveParameter] array $data, string $path): array
     {
         $items = Payload::list($data, 'history', $path);
         $field = Payload::path($path, 'history');

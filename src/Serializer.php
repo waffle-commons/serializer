@@ -77,7 +77,7 @@ final readonly class Serializer implements DtoSerializerInterface
      * @throws NormalizerException     When the class has no normalizer.
      */
     #[\Override]
-    public function denormalize(array $data, string $class): object
+    public function denormalize(#[\SensitiveParameter] array $data, string $class): object
     {
         $dto = $this->normalizer($class)->denormalize($data);
         if (!$dto instanceof $class) {
@@ -120,7 +120,7 @@ final readonly class Serializer implements DtoSerializerInterface
      * @throws NormalizerException       When the class has no normalizer.
      */
     #[\Override]
-    public function deserialize(string $json, string $class): object
+    public function deserialize(#[\SensitiveParameter] string $json, string $class): object
     {
         return $this->denormalize($this->codec->decodeObject($json), $class);
     }

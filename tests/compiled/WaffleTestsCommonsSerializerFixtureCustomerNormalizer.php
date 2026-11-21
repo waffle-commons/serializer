@@ -37,7 +37,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureCustomerNormalizer imple
      * @throws InvalidPayloadException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Customer
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Customer
     {
         return self::fromArray($data, $path);
     }
@@ -59,7 +59,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureCustomerNormalizer imple
     /**
      * @throws InvalidPayloadException
      */
-    public static function fromArray(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Customer
+    public static function fromArray(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Customer
     {
         try {
             return new \WaffleTests\Commons\Serializer\Fixture\Customer(

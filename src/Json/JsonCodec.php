@@ -49,7 +49,7 @@ final readonly class JsonCodec
      * @throws MalformedPayloadException When it is not JSON, or nests deeper than `$maxDepth`.
      * @throws InvalidPayloadException   When it is JSON but not an object.
      */
-    public function decodeObject(string $json): array
+    public function decodeObject(#[\SensitiveParameter] string $json): array
     {
         if (strlen($json) > $this->maxBytes) {
             throw new PayloadTooLargeException($this->maxBytes);
