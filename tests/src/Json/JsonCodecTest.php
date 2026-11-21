@@ -58,6 +58,17 @@ final class JsonCodecTest extends AbstractTestCase
         static::assertSame(3, $codec->maxDepth);
     }
 
+    public function testAcceptsTheBoundariesOfEachLimit(): void
+    {
+        $lowest = new JsonCodec(maxBytes: 1, maxDepth: 1);
+        static::assertSame(1, $lowest->maxBytes);
+        static::assertSame(1, $lowest->maxDepth);
+
+        $deepest = new JsonCodec(maxDepth: JsonCodec::MAX_DEPTH);
+        static::assertSame(JsonCodec::MAX_DEPTH, $deepest->maxDepth);
+        static::assertSame(['a' => 1], $deepest->decodeObject('{"a":1}'), 'The deepest limit json_decode() accepts.');
+    }
+
     public function testDecodesAnObject(): void
     {
         $codec = new JsonCodec();
