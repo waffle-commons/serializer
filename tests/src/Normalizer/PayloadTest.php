@@ -178,6 +178,23 @@ final class PayloadTest extends AbstractTestCase
         static::assertNull(Payload::rejected(new ValidationException('Invalid.'), '')->getField());
     }
 
+    /**
+     * Only a validation exception speaks to the client. A plain InvalidArgumentException may come from code
+     * the constructor calls, so its message never reaches the 422 body: it stays the previous exception.
+     */
+    public function testAPlainRejectionDoesNotEchoItsMessage(): void
+    {
+        $plain = new InvalidArgumentException('dsn=pgsql://app:s3cret@db/app is not reachable');
+
+        $nested = Payload::rejected($plain, 'owner');
+        static::assertSame('Field "owner" is invalid.', $nested->getMessage());
+        static::assertSame($plain, $nested->getPrevious());
+
+        $root = Payload::rejected($plain, '');
+        static::assertSame('The payload is invalid.', $root->getMessage());
+        static::assertSame($plain, $root->getPrevious());
+    }
+
     public function testANestedRejectionKeepsItsPath(): void
     {
         $nested = new InvalidPayloadException('Missing required field "a.b".', 'a.b');

@@ -268,6 +268,11 @@ final readonly class Payload
      * field is reported on the object at `$path` (or on no field at the root).
      * An {@see InvalidPayloadException} comes from a nested normalizer and
      * already carries its full path: it is returned unchanged.
+     *
+     * Only a {@see ValidationExceptionInterface} speaks to the client (RFC-011):
+     * its message is the 422's. A plain `InvalidArgumentException` may come
+     * from any code the constructor calls, so the 422 gets a generic message
+     * and the original stays the previous exception, for the server log.
      */
     public static function rejected(
         ValidationExceptionInterface|InvalidArgumentException $exception,
@@ -277,7 +282,15 @@ final readonly class Payload
             return $exception;
         }
 
-        $field = $exception instanceof ValidationExceptionInterface ? $exception->getField() : null;
+        if (!$exception instanceof ValidationExceptionInterface) {
+            return new InvalidPayloadException(
+                $path === '' ? 'The payload is invalid.' : sprintf('Field "%s" is invalid.', $path),
+                $path === '' ? null : $path,
+                $exception,
+            );
+        }
+
+        $field = $exception->getField();
 
         return new InvalidPayloadException(
             $exception->getMessage(),

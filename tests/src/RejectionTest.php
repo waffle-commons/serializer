@@ -129,16 +129,18 @@ final class RejectionTest extends AbstractTestCase
             'Field "gift" must be of type bool, string given.',
             'gift',
         ];
+        // A plain InvalidArgumentException is not a validation message: the client gets a generic one,
+        // and the original stays the previous exception, for the server log.
         yield 'a plain hook exception at the root' => [
             Customer::class,
             '{"id":"c","email":"nope","password":"p"}',
-            'The email address is invalid.',
+            'The payload is invalid.',
             null,
         ];
         yield 'a plain hook exception in a nested object' => [
             Account::class,
             '{"owner":{"id":"c","email":"nope","password":"p"}}',
-            'The email address is invalid.',
+            'Field "owner" is invalid.',
             'owner',
         ];
         yield 'a float for an int element' => [
