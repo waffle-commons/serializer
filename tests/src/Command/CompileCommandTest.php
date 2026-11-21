@@ -138,16 +138,30 @@ final class CompileCommandTest extends TestCase
         static::assertDirectoryDoesNotExist($target, 'Nothing is written.');
     }
 
-    public function testLeavesNoTemporaryFileBehind(): void
+    /**
+     * A namespace the grammar accepts but PHP does not parse (`namespace` itself) is stopped by the lint: the
+     * previous build stays as it was, and no temporary file is left.
+     */
+    public function testALintRefusalKeepsThePreviousBuildAndLeavesNoTemporaryFile(): void
     {
-        $target = self::WORK_DIRECTORY . '/clean';
-
+        $target = self::WORK_DIRECTORY . '/linted';
         new CompileCommand()->execute(new ArrayInput([
             'source' => self::CLASH_SOURCE,
             'output' => $target,
         ]), new BufferedOutput());
+        $before = self::files($target);
+        $output = new BufferedOutput();
 
-        static::assertSame([], glob($target . '/*.tmp'));
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => self::CLASH_SOURCE,
+            'output' => $target,
+            'namespace' => 'namespace',
+        ]), $output);
+
+        static::assertSame(ExitCode::CONFIG->value, $code);
+        static::assertStringStartsWith('A generated file failed (or could not get) the PHP syntax check', $output->err);
+        static::assertSame($before, self::files($target), 'The previous build is kept.');
+        static::assertSame([], glob($target . '/*.tmp'), 'No temporary file is left.');
     }
 
     public function testRefusesASourceDirectoryThatDoesNotExist(): void

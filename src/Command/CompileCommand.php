@@ -121,8 +121,16 @@ final readonly class CompileCommand implements CommandInterface
             return ExitCode::USAGE->value;
         }
 
-        if (!self::write($target, $files)) {
-            $output->writeError(sprintf('Cannot write the compiled normalizers to "%s".', $target));
+        $lintFailed = false;
+        if (!self::write($target, $files, $lintFailed)) {
+            $output->writeError(
+                $lintFailed
+                    ? sprintf(
+                        'A generated file failed (or could not get) the PHP syntax check; "%s" was not updated.',
+                        $target,
+                    )
+                    : sprintf('Cannot write the compiled normalizers to "%s".', $target),
+            );
 
             return ExitCode::CONFIG->value;
         }
@@ -168,7 +176,7 @@ final readonly class CompileCommand implements CommandInterface
      *
      * @param array<string, string> $files File name => PHP source.
      */
-    private static function write(string $directory, array $files): bool
+    private static function write(string $directory, array $files, bool &$lintFailed = false): bool
     {
         if (file_exists($directory) && !is_dir($directory)) {
             return false;
@@ -180,7 +188,14 @@ final readonly class CompileCommand implements CommandInterface
 
         foreach ($files as $name => $source) {
             // Whole or not at all, and a generated PHP file is linted before it replaces the last one.
-            $verify = str_ends_with($name, '.php') ? PhpLint::passes(...) : null;
+            $verify = str_ends_with($name, '.php')
+                ? static function (string $temporary) use (&$lintFailed): bool {
+                    // False too when the check cannot run (no checker, or frankenphp): nothing is replaced.
+                    $lintFailed = !PhpLint::passes($temporary);
+
+                    return !$lintFailed;
+                }
+                : null;
             try {
                 $written = AtomicFile::write($directory . '/' . $name, $source, verify: $verify);
             } catch (\Random\RandomException) {
