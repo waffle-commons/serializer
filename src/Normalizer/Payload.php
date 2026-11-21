@@ -272,7 +272,9 @@ final readonly class Payload
      * Only a {@see ValidationExceptionInterface} speaks to the client (RFC-011):
      * its message is the 422's. A plain `InvalidArgumentException` may come
      * from any code the constructor calls, so the 422 gets a generic message
-     * and the original stays the previous exception, for the server log.
+     * and the original stays its previous exception (the error handler's log
+     * line shows the generic message; a logger that reads the previous chain
+     * sees the original).
      */
     public static function rejected(
         ValidationExceptionInterface|InvalidArgumentException $exception,
