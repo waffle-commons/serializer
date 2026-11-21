@@ -6,6 +6,7 @@ namespace WaffleTests\Commons\Serializer\Normalizer;
 
 use BackedEnum;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionClass;
 use ReflectionProperty;
 use stdClass;
 use Waffle\Commons\Contracts\Attribute\Dto;
@@ -118,6 +119,20 @@ final class ShapeGraphTest extends AbstractTestCase
     private static function seed(ShapeGraph $graph, string $property, array $values): void
     {
         new ReflectionProperty(ShapeGraph::class, $property)->setValue($graph, $values);
+    }
+
+    /**
+     * Nothing is kept between lookups: the provider holds its reader and nothing else, so a graph lives for
+     * one lookup only.
+     */
+    public function testTheProviderKeepsNoGraphBetweenLookups(): void
+    {
+        $properties = array_map(
+            static fn(ReflectionProperty $property): string => $property->getName(),
+            new ReflectionClass(ShapeNormalizerProvider::class)->getProperties(),
+        );
+
+        static::assertSame(['reader'], $properties);
     }
 
     public function testADtoTheSerializerCannotRepresentIsALogicError(): void

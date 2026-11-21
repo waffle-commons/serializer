@@ -11,6 +11,7 @@ use ReflectionException;
 use ReflectionObject;
 use ReflectionProperty;
 use stdClass;
+use ValueError;
 use Waffle\Commons\Contracts\Exception\Validation\ValidationExceptionInterface;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Exception\NormalizerException;
@@ -28,6 +29,7 @@ use function is_float;
 use function is_int;
 use function is_object;
 use function is_string;
+use function sprintf;
 
 /**
  * Normalizes one DTO by interpreting its shape at run time.
@@ -38,7 +40,7 @@ use function is_string;
  *
  * Unlike the compiled normalizers it uses reflection: `ReflectionProperty`
  * reads the outputs (running their `get` hooks), and
- * `ReflectionClass::newInstance()` calls the constructor with named arguments
+ * the constructor, run as a closure bound to a new instance, takes named arguments
  * (running its `set` hooks). A field the payload omits is left out of the
  * arguments when the parameter has a default, so PHP applies it.
  *
@@ -84,6 +86,7 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
     /**
      * @throws InvalidPayloadException
      * @throws NormalizerException
+     * @throws ValueError When an argument names no parameter of the constructor (a shape built by hand).
      */
     #[\Override]
     public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): object
@@ -108,15 +111,42 @@ final readonly class ShapeNormalizer implements DtoNormalizerInterface
         }
 
         try {
-            // ReflectionClass::newInstance() is an internal frame: with trace arguments recorded, it
-            // holds the constructor's arguments whatever the DTO marks. The compiled normalizers (the
-            // production path) call the constructor directly and have no such frame.
-            return new ReflectionClass($this->shape->class)->newInstance(...$arguments);
+            return $this->instantiate($arguments);
         } catch (ValidationExceptionInterface|InvalidArgumentException $exception) {
             throw Payload::rejected($exception, $path);
         } catch (ReflectionException $exception) {
             throw NormalizerException::unbuildable($this->shape->class, $exception);
         }
+    }
+
+    /**
+     * Builds the DTO through its constructor with named arguments.
+     *
+     * Not ReflectionClass::newInstance(): that internal frame would hold every
+     * argument, past the constructor's #[\SensitiveParameter], whenever a trace
+     * records arguments. The constructor runs as a closure bound to the new
+     * instance, so the only frame holding them is the constructor's own.
+     *
+     * @param array<string, int|float|string|bool|object|array|null> $arguments
+     *
+     * @throws ReflectionException When the class cannot be instantiated through a public constructor.
+     * @throws ValueError          When an argument names no parameter of the constructor.
+     */
+    private function instantiate(#[\SensitiveParameter] array $arguments): object
+    {
+        $reflection = new ReflectionClass($this->shape->class);
+        $constructor = $reflection->getConstructor();
+        if ($constructor !== null && !$constructor->isPublic()) {
+            throw new ReflectionException(sprintf('Access to non-public constructor of class %s', $this->shape->class));
+        }
+
+        $dto = $reflection->newInstanceWithoutConstructor();
+        if ($constructor !== null) {
+            $construct = $constructor->getClosure($dto);
+            $construct(...$arguments);
+        }
+
+        return $dto;
     }
 
     /**

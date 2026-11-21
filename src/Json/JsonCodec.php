@@ -14,6 +14,9 @@ use function array_is_list;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function json_last_error;
+use function json_last_error_msg;
+use function json_validate;
 use function strlen;
 
 /**
@@ -53,6 +56,13 @@ final readonly class JsonCodec
     {
         if (strlen($json) > $this->maxBytes) {
             throw new PayloadTooLargeException($this->maxBytes);
+        }
+
+        // Validated first: a JsonException thrown by json_decode() would keep the whole
+        // body in its internal frame, past this parameter's #[\SensitiveParameter].
+        // The exception built here starts in this frame, which is redacted.
+        if (!json_validate($json, $this->maxDepth)) {
+            throw new MalformedPayloadException(new JsonException(json_last_error_msg(), json_last_error()));
         }
 
         try {
