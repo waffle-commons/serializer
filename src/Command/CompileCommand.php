@@ -54,8 +54,6 @@ final readonly class CompileCommand implements CommandInterface
 {
     public const string DEFAULT_SOURCE = 'src';
 
-    /** The text every generated file carries; only such files are ever removed. */
-
     public function __construct(
         private NormalizerCompiler $compiler = new NormalizerCompiler(),
         private ClassParser $parser = new ClassParser(),

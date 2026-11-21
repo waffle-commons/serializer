@@ -15,6 +15,7 @@ use function array_keys;
 use function basename;
 use function class_exists;
 use function file_get_contents;
+use function filesize;
 use function getenv;
 use function hash;
 use function hash_equals;
@@ -51,6 +52,9 @@ final readonly class CompiledNormalizerLoader
 
     /** Where `serializer:compile` writes by default, relative to the application root. */
     public const string DEFAULT_DIRECTORY = 'var/cache/serializer';
+
+    /** The largest manifest the loader reads: a build's manifest is a few kilobytes. */
+    public const int MAX_MANIFEST_BYTES = 1_048_576;
 
     /** The command to re-run after any change to a DTO. */
     public const string REBUILD_COMMAND = 'bin/waffle serializer:compile';
@@ -120,14 +124,20 @@ final readonly class CompiledNormalizerLoader
     /**
      * The files of the build, as its manifest names them, or null (and a warning) when the build cannot be
      * trusted. Only those files are ever required: each one a plain name in the directory, matching the
-     * SHA-256 the manifest records, and carrying the generated marker. A PHP file dropped next to them never
-     * runs.
+     * SHA-256 the manifest records, and carrying the generated marker, so a stray PHP file next to them never
+     * runs. The manifest sits in the same directory and is not signed: it does not stop whoever can write the
+     * directory, which is why the build belongs in one the workers cannot write.
      *
      * @return list<string>|null
      */
     private function trustedFiles(): ?array
     {
         $manifestPath = $this->directory . '/' . NormalizerCompiler::MANIFEST;
+        $size = is_file($manifestPath) ? filesize($manifestPath) : false;
+        if ($size !== false && $size > self::MAX_MANIFEST_BYTES) {
+            return $this->untrusted('the manifest is larger than any build writes; rebuild it');
+        }
+
         $manifest = is_file($manifestPath) ? file_get_contents($manifestPath) : false;
         $decoded = [is_string($manifest) ? json_decode($manifest, true, 4) : null];
         if (!is_array($decoded[0]) || !array_key_exists('files', $decoded[0]) || !is_array($decoded[0]['files'])) {
@@ -144,7 +154,7 @@ final readonly class CompiledNormalizerLoader
                 || !str_ends_with($name, '.php')
                 || basename($name) !== $name
             ) {
-                continue;
+                return $this->untrusted('the manifest names a file outside the build; rebuild it');
             }
 
             $path = $this->directory . '/' . $name;

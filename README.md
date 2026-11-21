@@ -56,13 +56,17 @@ source), one class per file, deterministic, and written to pass Mago's linter an
 **Build and load.** `bin/waffle serializer:compile` (`Command\CompileCommand`, registered in `bin/waffle` next to the
 console commands) scans `--source` (default `src`) for `#[Dto]` classes and writes their normalizers, one file per
 class and each atomically, to `--output` (default `var/cache/serializer`); a file a previous run generated for a
-DTO that no longer exists is removed, any other file is left alone. At boot,
-It also writes `serializer-manifest.json`, the SHA-256 of each generated file: the loader requires only the files
-the manifest names, each matching its digest and carrying the generated marker, so a PHP file dropped next to them
-never runs, and a build without a manifest (one compiled before beta8) is not loaded until it is rebuilt. Compile at
-build time into a directory the running workers cannot write (created with mode 0755).
+DTO that no longer exists is removed, any other file is left alone.
 
-`Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
+`bin/waffle serializer:compile` also writes `serializer-manifest.json`, the SHA-256 of each generated file, and the
+loader requires only the files the manifest names, each matching its digest and carrying the generated marker: a stray
+PHP file next to them never runs, and a build without a manifest (one compiled before beta8) is not loaded until it is
+rebuilt. The manifest is a checksum list in the same directory, not a signature: whoever can write the directory can
+rewrite it too. So compile at build time into a directory the running workers cannot write, and point the loader at
+it; the default `var/cache/serializer` is writable by the workers in the skeleton's production image, so override
+`--output` there. The command creates a missing directory with mode 0755; it leaves an existing one as it is.
+
+At boot, `Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
 backed by the interpreted provider for any DTO the build did not cover (`Normalizer\FallbackNormalizerProvider`);
 otherwise — the flag off, the files missing or broken — the interpreted provider, with a log line saying why.
 Every successful load also logs that the build is not checked against the current code: re-run the command after

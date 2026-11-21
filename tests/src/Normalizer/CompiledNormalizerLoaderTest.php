@@ -179,6 +179,7 @@ final class CompiledNormalizerLoaderTest extends TestCase
         yield 'no manifest' => ['no-manifest', 'NoManifest', 'no manifest'];
         yield 'a digest that does not match' => ['tampered', 'Tampered', 'does not match its manifest'];
         yield 'a file without the generated marker' => ['unmarked', 'Unmarked', 'does not match its manifest'];
+        yield 'a manifest naming a file outside the build' => ['outside', 'Outside', 'names a file outside the build'];
     }
 
     #[DataProvider('untrustedBuilds')]
