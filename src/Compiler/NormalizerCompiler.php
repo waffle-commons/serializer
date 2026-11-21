@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Waffle\Commons\Serializer\Compiler;
 
 use BackedEnum;
+use InvalidArgumentException;
 use Waffle\Commons\Utils\Dto\Shape\DtoShape;
 use Waffle\Commons\Utils\Dto\Shape\DtoShapeReader;
 use Waffle\Commons\Utils\Dto\Shape\Enum\TypeKind;
@@ -23,6 +24,7 @@ use function is_bool;
 use function is_string;
 use function json_encode;
 use function ksort;
+use function preg_match;
 use function sort;
 use function sprintf;
 use function str_replace;
@@ -61,6 +63,12 @@ final readonly class NormalizerCompiler
     /** The file that lists each generated file with its SHA-256: the loader requires nothing else. */
     public const string MANIFEST = 'serializer-manifest.json';
 
+    /** A PHP qualified name, ASCII: what a namespace given on the command line may be. */
+    public const string QUALIFIED_NAME = '/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D';
+
+    /** A PHP class name, ASCII: what the index may be. */
+    private const string CLASS_NAME = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
+
     public const string DEFAULT_NAMESPACE = 'Waffle\\Generated\\Serializer';
     public const string DEFAULT_INDEX = 'CompiledNormalizers';
 
@@ -89,12 +97,25 @@ final readonly class NormalizerCompiler
      * @return array<string, string> The generated files, one class each: file name => PHP source, sorted by name.
      *
      * @throws UnsupportedDtoShapeException When a DTO uses a construct the serializer cannot represent.
+     * @throws InvalidArgumentException When the namespace or the index is not a PHP name.
      */
     public function compile(
         array $classes,
         string $namespace = self::DEFAULT_NAMESPACE,
         string $index = self::DEFAULT_INDEX,
     ): array {
+        // Both go verbatim into the generated code: `php -l` alone would pass an injected statement.
+        if (preg_match(self::QUALIFIED_NAME, $namespace) !== 1) {
+            throw new InvalidArgumentException(sprintf(
+                'The namespace must be a PHP qualified name, "%s" given.',
+                $namespace,
+            ));
+        }
+
+        if (preg_match(self::CLASS_NAME, $index) !== 1) {
+            throw new InvalidArgumentException(sprintf('The index must be a PHP class name, "%s" given.', $index));
+        }
+
         $shapes = $this->reader->readGraph(...$classes);
         ksort($shapes);
         $names = $this->classNames(array_keys($shapes));

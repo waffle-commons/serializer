@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WaffleTests\Commons\Serializer\Command;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Waffle\Commons\Contracts\Console\CommandInterface;
 use Waffle\Commons\Contracts\Console\Enum\ExitCode;
 use Waffle\Commons\Serializer\Command\CompileCommand;
@@ -102,6 +103,51 @@ final class CompileCommandTest extends TestCase
         static::assertSame(ExitCode::SUCCESS->value, $code);
         static::assertFalse(is_file($target . '/OldNormalizer.php'));
         static::assertTrue(is_file($target . '/Keep.php'));
+    }
+
+    /**
+     * The namespace goes verbatim into every generated file, so it must be a PHP qualified name: `php -l` alone
+     * would pass an injected statement.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function namespacesThatAreNotQualifiedNames(): iterable
+    {
+        yield 'an injected statement' => ['App; echo 1; namespace X'];
+        yield 'a hyphen' => ['App-Generated'];
+        yield 'a leading separator' => ['\\App'];
+        yield 'a trailing separator' => ['App\\'];
+        yield 'a space' => ['App Generated'];
+        yield 'a digit first' => ['1App'];
+    }
+
+    #[DataProvider('namespacesThatAreNotQualifiedNames')]
+    public function testRefusesANamespaceThatIsNotAQualifiedName(string $namespace): void
+    {
+        $target = self::WORK_DIRECTORY . '/refused';
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => self::CLASH_SOURCE,
+            'output' => $target,
+            'namespace' => $namespace,
+        ]), $output);
+
+        static::assertSame(ExitCode::USAGE->value, $code);
+        static::assertStringStartsWith('--namespace must be a PHP qualified name', $output->err);
+        static::assertDirectoryDoesNotExist($target, 'Nothing is written.');
+    }
+
+    public function testLeavesNoTemporaryFileBehind(): void
+    {
+        $target = self::WORK_DIRECTORY . '/clean';
+
+        new CompileCommand()->execute(new ArrayInput([
+            'source' => self::CLASH_SOURCE,
+            'output' => $target,
+        ]), new BufferedOutput());
+
+        static::assertSame([], glob($target . '/*.tmp'));
     }
 
     public function testRefusesASourceDirectoryThatDoesNotExist(): void

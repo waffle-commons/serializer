@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Waffle\Commons\Serializer\Command;
 
 use FilesystemIterator;
+use InvalidArgumentException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
@@ -17,6 +18,8 @@ use Waffle\Commons\Contracts\Console\OutputInterface;
 use Waffle\Commons\Serializer\Compiler\NormalizerCompiler;
 use Waffle\Commons\Serializer\Normalizer\CompiledNormalizerLoader;
 use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
+use Waffle\Commons\Utils\File\AtomicFile;
+use Waffle\Commons\Utils\File\PhpLint;
 use Waffle\Commons\Utils\Service\ClassParser;
 
 use function array_key_exists;
@@ -25,16 +28,13 @@ use function class_exists;
 use function count;
 use function file_exists;
 use function file_get_contents;
-use function file_put_contents;
-use function getmypid;
 use function glob;
-use function hrtime;
 use function is_dir;
 use function mkdir;
-use function rename;
 use function sort;
 use function sprintf;
 use function str_contains;
+use function str_ends_with;
 use function unlink;
 
 /**
@@ -111,6 +111,14 @@ final readonly class CompileCommand implements CommandInterface
             $output->writeError(sprintf('Serializer compilation failed: %s', $exception->getMessage()));
 
             return ExitCode::DATA_ERR->value;
+        } catch (InvalidArgumentException) {
+            // The compiler refuses a namespace it would embed verbatim: `php -l` alone passes an injected statement.
+            $output->writeError(sprintf(
+                '--namespace must be a PHP qualified name (letters, digits, "_", separated by "\\"), "%s" given.',
+                $namespace,
+            ));
+
+            return ExitCode::USAGE->value;
         }
 
         if (!self::write($target, $files)) {
@@ -171,9 +179,15 @@ final readonly class CompileCommand implements CommandInterface
         }
 
         foreach ($files as $name => $source) {
-            $path = $directory . '/' . $name;
-            $temporary = sprintf('%s.%d.%d.tmp', $path, (int) getmypid(), hrtime(true));
-            if (file_put_contents($temporary, $source) === false || !rename($temporary, $path)) {
+            // Whole or not at all, and a generated PHP file is linted before it replaces the last one.
+            $verify = str_ends_with($name, '.php') ? PhpLint::passes(...) : null;
+            try {
+                $written = AtomicFile::write($directory . '/' . $name, $source, verify: $verify);
+            } catch (\Random\RandomException) {
+                return false;
+            }
+
+            if (!$written) {
                 return false;
             }
         }

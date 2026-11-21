@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WaffleTests\Commons\Serializer\Compiler;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Waffle\Commons\Serializer\Compiler\NormalizerCompiler;
 use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
@@ -43,6 +44,21 @@ final class NormalizerCompilerTest extends AbstractTestCase
         static::assertSame($this->goldenFiles(), array_keys($files));
         foreach ($files as $name => $source) {
             static::assertStringEqualsFile(Fixtures::GOLDEN_DIRECTORY . '/' . $name, $source);
+        }
+    }
+
+    public function testRefusesANamespaceOrAnIndexThatIsNotAPhpName(): void
+    {
+        foreach ([
+            ['App; echo 1;', 'CompiledNormalizers'],
+            ['App',          'Bad-Index'],
+        ] as [$namespace, $index]) {
+            try {
+                new NormalizerCompiler()->compile([], $namespace, $index);
+                static::fail('The name was accepted.');
+            } catch (InvalidArgumentException $exception) {
+                static::assertStringContainsString('must be a PHP', $exception->getMessage());
+            }
         }
     }
 
