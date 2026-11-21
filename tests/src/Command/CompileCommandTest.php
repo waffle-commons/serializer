@@ -139,10 +139,10 @@ final class CompileCommandTest extends TestCase
     }
 
     /**
-     * M-api-async-09: what is not a DTO the reader can build (a #[Dto] enum, an abstract #[Dto] class) is skipped
-     * and named, the way the interpreted provider ignores it, instead of aborting the whole build.
+     * M-api-async-09: a #[Dto] enum is not a DTO, for the compiler as for the interpreted provider: it is skipped
+     * and named instead of aborting the whole build.
      */
-    public function testSkipsAndNamesWhatIsNotADtoInsteadOfFailing(): void
+    public function testSkipsAndNamesAnEnumMarkedDtoInsteadOfFailing(): void
     {
         $target = self::WORK_DIRECTORY . '/mixed';
         $output = new BufferedOutput();
@@ -154,16 +154,29 @@ final class CompileCommandTest extends TestCase
 
         static::assertSame(ExitCode::SUCCESS->value, $code, $output->err);
         static::assertStringContainsString(
-            'Skipped WaffleTests\\Commons\\Serializer\\Fixture\\Mixed\\Base: is not instantiable',
-            $output->out,
-        );
-        static::assertStringContainsString(
-            'Skipped WaffleTests\\Commons\\Serializer\\Fixture\\Mixed\\Kind: is not a class',
+            'Skipped WaffleTests\\Commons\\Serializer\\Fixture\\Mixed\\Kind: an enum is not a DTO.',
             $output->out,
         );
         $compiled = glob($target . '/*Item*.php');
         static::assertIsArray($compiled);
         static::assertCount(1, $compiled, 'The one DTO is compiled.');
+    }
+
+    /**
+     * A #[Dto] class the reader cannot build (abstract) is an author's mistake: the build still fails with the
+     * reason, as the interpreted path does, rather than leaving the DTO out silently.
+     */
+    public function testAnAbstractDtoStillFailsTheBuildWithItsReason(): void
+    {
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => __DIR__ . '/../Fixture/AbstractDto',
+            'output' => self::WORK_DIRECTORY . '/abstract',
+        ]), $output);
+
+        static::assertSame(ExitCode::DATA_ERR->value, $code);
+        static::assertStringContainsString('is not instantiable', $output->err);
     }
 
     /**

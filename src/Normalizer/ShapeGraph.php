@@ -16,6 +16,7 @@ use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
 
 use function array_key_exists;
 use function assert;
+use function class_exists;
 
 /**
  * The interpreted normalizers of one lookup, each DTO shape and each enum's cases read at most once.
@@ -106,8 +107,9 @@ final class ShapeGraph implements NormalizerProviderInterface
      */
     private function read(string $class): ?DtoShape
     {
-        // One rule with serializer:compile (M-api-async-09): what the reader does not build is not a DTO here.
-        if (!$this->reader->supports($class)) {
+        // One rule with serializer:compile (M-api-async-09): a #[Dto] enum is not a DTO; a #[Dto] class the
+        // reader cannot build is still one, and fails below with its reason.
+        if (!class_exists($class) || !DtoShapeReader::isDto($class)) {
             return null;
         }
 

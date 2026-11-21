@@ -58,7 +58,6 @@ final readonly class CompileCommand implements CommandInterface
     public function __construct(
         private NormalizerCompiler $compiler = new NormalizerCompiler(),
         private ClassParser $parser = new ClassParser(),
-        private DtoShapeReader $reader = new DtoShapeReader(),
     ) {}
 
     #[\Override]
@@ -164,11 +163,10 @@ final readonly class CompileCommand implements CommandInterface
                 continue;
             }
 
-            // One rule with the interpreted provider (M-api-async-09): a #[Dto] the reader does not build (an
-            // enum, an abstract class) is skipped and named, not a reason to fail the whole tree.
-            $reason = $this->reader->whyUnsupported($class);
-            if ($reason !== null) {
-                $output->writeLine(sprintf('Skipped %s: %s.', $class, $reason));
+            // One rule with the interpreted provider (M-api-async-09): a #[Dto] enum is not a DTO, so it is skipped
+            // and named instead of failing the tree. A #[Dto] class the reader cannot build still fails the build.
+            if (!DtoShapeReader::isDto($class)) {
+                $output->writeLine(sprintf('Skipped %s: an enum is not a DTO.', $class));
 
                 continue;
             }

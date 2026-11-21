@@ -16,7 +16,7 @@ use Waffle\Commons\Serializer\Normalizer\ShapeGraph;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use WaffleTests\Commons\Serializer\AbstractTestCase;
-use WaffleTests\Commons\Serializer\Fixture\Mixed\Base;
+use WaffleTests\Commons\Serializer\Fixture\AbstractDto\Base;
 use WaffleTests\Commons\Serializer\Fixture\Mixed\Item;
 use WaffleTests\Commons\Serializer\Fixture\Mixed\Kind;
 use WaffleTests\Commons\Serializer\Fixture\Order;
@@ -156,16 +156,19 @@ final class ShapeGraphTest extends AbstractTestCase
     }
 
     /**
-     * M-api-async-09: the interpreted path and the compiler share one rule, so an abstract #[Dto] class is not a
-     * DTO here either (no normalizer), like a #[Dto] enum.
+     * M-api-async-09: one rule with the compiler. A #[Dto] enum has no normalizer; a #[Dto] class the reader cannot
+     * build is a logic error with its reason, never a silent "no normalizer".
      */
-    public function testWhatTheReaderDoesNotSupportHasNoNormalizer(): void
+    public function testAnEnumMarkedDtoHasNoNormalizerAndAnAbstractDtoIsALogicError(): void
     {
         $provider = new ShapeNormalizerProvider();
 
-        static::assertNull($provider->get(Base::class));
         static::assertNull($provider->get(Kind::class));
         static::assertNotNull($provider->get(Item::class));
+
+        $this->expectException(NormalizerException::class);
+        $this->expectExceptionMessage('is not instantiable');
+        $provider->get(Base::class);
     }
 
     public function testAnEnumItCannotReflectIsALogicError(): void
