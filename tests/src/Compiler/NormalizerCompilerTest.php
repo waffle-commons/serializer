@@ -6,7 +6,12 @@ namespace WaffleTests\Commons\Serializer\Compiler;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Waffle\Commons\Serializer\Compiler\ClassContext;
+use Waffle\Commons\Serializer\Compiler\CompilationGraph;
+use Waffle\Commons\Serializer\Compiler\DecoderEmitter;
+use Waffle\Commons\Serializer\Compiler\EncoderEmitter;
 use Waffle\Commons\Serializer\Compiler\NormalizerCompiler;
+use Waffle\Commons\Serializer\Compiler\PhpSource;
 use Waffle\Commons\Utils\Exception\UnsupportedDtoShapeException;
 use WaffleTests\Commons\Serializer\AbstractTestCase;
 use WaffleTests\Commons\Serializer\Fixture\Clash\A\BC;
@@ -28,6 +33,11 @@ use function sprintf;
 use function str_ends_with;
 
 #[CoversClass(NormalizerCompiler::class)]
+#[CoversClass(ClassContext::class)]
+#[CoversClass(CompilationGraph::class)]
+#[CoversClass(DecoderEmitter::class)]
+#[CoversClass(EncoderEmitter::class)]
+#[CoversClass(PhpSource::class)]
 final class NormalizerCompilerTest extends AbstractTestCase
 {
     /**

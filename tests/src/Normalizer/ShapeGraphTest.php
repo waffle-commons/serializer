@@ -12,6 +12,8 @@ use stdClass;
 use Waffle\Commons\Contracts\Attribute\Dto;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Exception\NormalizerException;
+use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
+use Waffle\Commons\Serializer\Normalizer\ShapeEncoder;
 use Waffle\Commons\Serializer\Normalizer\ShapeGraph;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
@@ -31,6 +33,8 @@ use WaffleTests\Commons\Serializer\Fixture\TreeNode;
 #[CoversClass(ShapeGraph::class)]
 #[CoversClass(ShapeNormalizerProvider::class)]
 #[CoversClass(ShapeNormalizer::class)]
+#[CoversClass(ShapeDecoder::class)]
+#[CoversClass(ShapeEncoder::class)]
 final class ShapeGraphTest extends AbstractTestCase
 {
     /**

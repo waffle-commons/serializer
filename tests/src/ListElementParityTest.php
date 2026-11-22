@@ -11,6 +11,8 @@ use stdClass;
 use Waffle\Commons\Serializer\Exception\NormalizerException;
 use Waffle\Commons\Serializer\Normalizer\NormalizerProviderInterface;
 use Waffle\Commons\Serializer\Normalizer\Payload;
+use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
+use Waffle\Commons\Serializer\Normalizer\ShapeEncoder;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use Waffle\Commons\Serializer\Serializer;
@@ -28,6 +30,8 @@ use WaffleTests\Commons\Serializer\Fixture\Status;
  */
 #[CoversClass(Payload::class)]
 #[CoversClass(ShapeNormalizer::class)]
+#[CoversClass(ShapeDecoder::class)]
+#[CoversClass(ShapeEncoder::class)]
 #[CoversClass(NormalizerException::class)]
 final class ListElementParityTest extends AbstractTestCase
 {

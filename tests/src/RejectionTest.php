@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Normalizer\Payload;
+use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
+use Waffle\Commons\Serializer\Normalizer\ShapeEncoder;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use Waffle\Commons\Serializer\Serializer;
@@ -26,6 +28,8 @@ use WaffleTests\Commons\Serializer\Fixture\TreeNode;
  */
 #[CoversClass(Serializer::class)]
 #[CoversClass(ShapeNormalizer::class)]
+#[CoversClass(ShapeDecoder::class)]
+#[CoversClass(ShapeEncoder::class)]
 #[CoversClass(ShapeNormalizerProvider::class)]
 #[CoversClass(Payload::class)]
 #[CoversClass(InvalidPayloadException::class)]

@@ -11,6 +11,8 @@ use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Exception\MalformedPayloadException;
 use Waffle\Commons\Serializer\Json\JsonCodec;
 use Waffle\Commons\Serializer\Normalizer\NormalizerProviderInterface;
+use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
+use Waffle\Commons\Serializer\Normalizer\ShapeEncoder;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use Waffle\Commons\Serializer\Serializer;
@@ -25,6 +27,8 @@ use WaffleTests\Commons\Serializer\Fixture\Customer;
  */
 #[CoversClass(Serializer::class)]
 #[CoversClass(ShapeNormalizer::class)]
+#[CoversClass(ShapeDecoder::class)]
+#[CoversClass(ShapeEncoder::class)]
 #[CoversClass(JsonCodec::class)]
 final class SensitiveParameterTest extends AbstractTestCase
 {
