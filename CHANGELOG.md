@@ -27,6 +27,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - The interpreted provider now reads each DTO it reaches and each enum it reads once per lookup (through an internal `Normalizer\ShapeGraph`), instead of once per nested value or list element, and only what the payload or the object reaches.
 
 ### Changed
+- M-api-async-15 (INFO, S): the compiler names the classes the generated code imports with `::class`, so the analyzer follows a rename.
 - M-api-async-09 (LOW, S): `serializer:compile` skips, and names, a `#[Dto]` enum instead of failing the whole tree, as the interpreted provider ignores it; a `#[Dto]` class it cannot build (abstract, a private constructor) still fails both paths with its reason.
 - `serializer:compile` refuses a `--namespace` that is not a PHP qualified name (exit 64), and writes each file through utils' `AtomicFile`, a generated PHP file linted (`PhpLint`) before it replaces the last one.
 - **Rebuild the compiled normalizers.** `serializer:compile` writes `serializer-manifest.json` (each generated file's SHA-256), and `CompiledNormalizerLoader` requires only the files it names, each matching its digest and carrying `NormalizerCompiler::GENERATED_MARKER`; a build without a manifest falls back to the interpreted path with a warning. The output directory is created with mode 0755.

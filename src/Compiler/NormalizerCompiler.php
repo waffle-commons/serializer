@@ -6,6 +6,12 @@ namespace Waffle\Commons\Serializer\Compiler;
 
 use BackedEnum;
 use InvalidArgumentException;
+use Waffle\Commons\Contracts\Exception\Validation\ValidationExceptionInterface;
+use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
+use Waffle\Commons\Serializer\Exception\NormalizerException;
+use Waffle\Commons\Serializer\Normalizer\DtoNormalizerInterface;
+use Waffle\Commons\Serializer\Normalizer\NormalizerProviderInterface;
+use Waffle\Commons\Serializer\Normalizer\Payload;
 use Waffle\Commons\Utils\Dto\Shape\DtoShape;
 use Waffle\Commons\Utils\Dto\Shape\DtoShapeReader;
 use Waffle\Commons\Utils\Dto\Shape\Enum\TypeKind;
@@ -72,17 +78,17 @@ final readonly class NormalizerCompiler
     public const string DEFAULT_NAMESPACE = 'Waffle\\Generated\\Serializer';
     public const string DEFAULT_INDEX = 'CompiledNormalizers';
 
-    private const string DTO_NORMALIZER = 'Waffle\\Commons\\Serializer\\Normalizer\\DtoNormalizerInterface';
-    private const string PROVIDER = 'Waffle\\Commons\\Serializer\\Normalizer\\NormalizerProviderInterface';
+    /** The classes the generated index names. */
+    private const array INDEX_IMPORTS = [DtoNormalizerInterface::class, NormalizerProviderInterface::class];
 
     /** The classes every generated normalizer names. */
     private const array NORMALIZER_IMPORTS = [
-        'InvalidArgumentException',
-        'Waffle\\Commons\\Contracts\\Exception\\Validation\\ValidationExceptionInterface',
-        'Waffle\\Commons\\Serializer\\Exception\\InvalidPayloadException',
-        'Waffle\\Commons\\Serializer\\Exception\\NormalizerException',
-        self::DTO_NORMALIZER,
-        'Waffle\\Commons\\Serializer\\Normalizer\\Payload',
+        InvalidArgumentException::class,
+        ValidationExceptionInterface::class,
+        InvalidPayloadException::class,
+        NormalizerException::class,
+        DtoNormalizerInterface::class,
+        Payload::class,
     ];
 
     public function __construct(
@@ -121,12 +127,7 @@ final readonly class NormalizerCompiler
         $names = $this->classNames(array_keys($shapes));
 
         $files = [
-            $index . '.php' => $this->file(
-                $namespace,
-                [self::DTO_NORMALIZER, self::PROVIDER],
-                [],
-                $this->indexClass($index, $names),
-            ),
+            $index . '.php' => $this->file($namespace, self::INDEX_IMPORTS, [], $this->indexClass($index, $names)),
         ];
 
         foreach ($shapes as $class => $shape) {

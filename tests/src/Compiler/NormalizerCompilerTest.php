@@ -18,9 +18,13 @@ use WaffleTests\Commons\Serializer\Fixture\Sealed;
 use function array_keys;
 use function array_reverse;
 use function array_values;
+use function class_exists;
 use function file_put_contents;
 use function getenv;
+use function interface_exists;
+use function preg_match_all;
 use function scandir;
+use function sprintf;
 use function str_ends_with;
 
 #[CoversClass(NormalizerCompiler::class)]
@@ -44,6 +48,28 @@ final class NormalizerCompilerTest extends AbstractTestCase
         static::assertSame($this->goldenFiles(), array_keys($files));
         foreach ($files as $name => $source) {
             static::assertStringEqualsFile(Fixtures::GOLDEN_DIRECTORY . '/' . $name, $source);
+        }
+    }
+
+    /**
+     * M-api-async-15: every class a generated file imports exists, so a rename of one
+     * fails the build here rather than when the generated code is loaded.
+     */
+    public function testEveryClassTheGeneratedFilesImportExists(): void
+    {
+        $imports = [];
+        foreach (new NormalizerCompiler()->compile(Fixtures::ROOTS, Fixtures::COMPILED_NAMESPACE) as $source) {
+            $matches = [];
+            preg_match_all('/^use ([A-Za-z0-9_\\\\]+);$/m', $source, $matches);
+            $imports = [...$imports, ...($matches[1] ?? [])];
+        }
+
+        static::assertNotSame([], $imports);
+        foreach ($imports as $import) {
+            static::assertTrue(
+                class_exists($import) || interface_exists($import),
+                sprintf('The generated code imports "%s", which does not exist.', $import),
+            );
         }
     }
 
