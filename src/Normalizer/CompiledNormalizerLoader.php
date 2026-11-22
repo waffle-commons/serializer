@@ -14,7 +14,9 @@ use function array_key_exists;
 use function array_keys;
 use function basename;
 use function class_exists;
+use function clearstatcache;
 use function file_get_contents;
+use function fileperms;
 use function filesize;
 use function getenv;
 use function hash;
@@ -23,6 +25,7 @@ use function in_array;
 use function is_array;
 use function is_file;
 use function is_string;
+use function is_writable;
 use function json_decode;
 use function sprintf;
 use function str_contains;
@@ -44,6 +47,10 @@ use function strtolower;
  * The compiled files are not checked against the current code, so a stale build
  * serves stale normalizers: every successful load says so in the log, with the
  * command to rebuild. Loading happens once, at boot.
+ *
+ * With `requireWriteProtected` on, a build the worker could rewrite is refused
+ * before any of it is included (S-A08-02): the directory, the manifest or a
+ * listed file writable by the running process, or group- or world-writable.
  */
 final readonly class CompiledNormalizerLoader
 {
@@ -59,12 +66,24 @@ final readonly class CompiledNormalizerLoader
     /** The command to re-run after any change to a DTO. */
     public const string REBUILD_COMMAND = 'bin/waffle serializer:compile';
 
+    /** The group- and world-write permission bits. */
+    private const int SHARED_WRITE_BITS = 0o022;
+
+    /**
+     * @param bool $requireWriteProtected When true, a build the running process can write (the directory, the
+     *                                    manifest or a listed file), or that is group- or world-writable, is
+     *                                    refused and the interpreted provider serves: a file-write primitive in
+     *                                    the worker must never become code execution at the next boot. Turn it
+     *                                    on outside development, with the build compiled at image build into a
+     *                                    directory the worker cannot write.
+     */
     public function __construct(
         private string $directory,
         private string $namespace = NormalizerCompiler::DEFAULT_NAMESPACE,
         private string $index = NormalizerCompiler::DEFAULT_INDEX,
         private LoggerInterface $logger = new NullLogger(),
         private NormalizerProviderInterface $interpreted = new ShapeNormalizerProvider(),
+        private bool $requireWriteProtected = false,
     ) {}
 
     public function load(): NormalizerProviderInterface
@@ -170,7 +189,30 @@ final readonly class CompiledNormalizerLoader
             $files[] = $path;
         }
 
+        if ($this->requireWriteProtected) {
+            foreach ([$this->directory, $manifestPath, ...$files] as $path) {
+                if (self::writable($path)) {
+                    return $this->untrusted(sprintf(
+                        '"%s" is writable by the worker or shared with other users; compile the build into a '
+                        . 'directory the worker cannot write',
+                        $path,
+                    ));
+                }
+            }
+        }
+
         return $files;
+    }
+
+    /**
+     * Whether the running process can write `$path`, or its group or every user can.
+     */
+    private static function writable(string $path): bool
+    {
+        clearstatcache(true, $path);
+        $mode = fileperms($path);
+
+        return is_writable($path) || $mode === false || ($mode & self::SHARED_WRITE_BITS) !== 0;
     }
 
     /**
