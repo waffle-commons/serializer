@@ -36,7 +36,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - A list a DTO holds is checked against its `#[ListOf]` when it is written, on the compiled and the interpreted path alike (`Payload::outputList()` / `outputObjectList()`): an element of another kind, `null` included, is a `NormalizerException` naming the field and index, where the compiled path emitted it or failed with a `TypeError`. An int in a float list is written as a float. Regenerate compiled normalizers to pick it up.
 - Every parameter of the decode chain that holds the body is a `#[\SensitiveParameter]`, and `serializer:compile` emits it on the generated `denormalize()`, `fromArray()` and list helpers: regenerate compiled normalizers to pick it up.
 - A `set` hook or a DTO constructor that throws a plain `InvalidArgumentException` now gives a generic 422 message; only a `ValidationExceptionInterface` (RFC-011) gives the client its own message. The original stays its previous exception.
-- CI: TruffleHog v3.100.0 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
+- CI: TruffleHog v3.100.1 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
 - Development dependencies: PHPUnit 12.5.45, psalm 6.20.13, igor-php `^0.11.0` and mago `^1.61`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.
 - `igor.json`: `Psr\` is back among the safe namespaces, which igor's own defaults include.
 
