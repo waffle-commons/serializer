@@ -26,6 +26,11 @@ Released in lockstep with the Waffle Commons umbrella tag.
 ### Added
 - The interpreted provider now reads each DTO it reaches and each enum it reads once per lookup (through an internal `Normalizer\ShapeGraph`), instead of once per nested value or list element, and only what the payload or the object reaches.
 
+### Fixed
+- `JsonCodec`'s `$maxBytes` and `$maxDepth` carry `#[WorkerSafe]`: a validating hook cannot be
+  `readonly`, and a container's dev-mode compliance scan (DIAG-02, live on every boot since D-076)
+  refused a codec registered as a shared instance. Both limits are set once, at construction.
+
 ### Changed
 - M-api-async-06 (LOW, L): internal split, no behaviour change: the compiler emits each normalizer through an encode and a decode emitter (`Compiler\EncoderEmitter`, `Compiler\DecoderEmitter`, a per-class `Compiler\ClassContext` instead of by-reference accumulators, `Compiler\PhpSource` for the source text), and `ShapeNormalizer` delegates to `Normalizer\ShapeEncoder` and `Normalizer\ShapeDecoder`; all `@internal`.
 - M-api-async-15 (INFO, S): the compiler names the classes the generated code imports with `::class`, so the analyzer follows a rename.

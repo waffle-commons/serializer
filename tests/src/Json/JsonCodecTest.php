@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace WaffleTests\Commons\Serializer\Json;
 
+use IgorPhp\IgorBundle\Attribute\WorkerSafe;
 use InvalidArgumentException;
 use JsonException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionProperty;
 use stdClass;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Exception\MalformedPayloadException;
@@ -159,5 +161,17 @@ final class JsonCodecTest extends AbstractTestCase
         $this->expectException(JsonException::class);
 
         new JsonCodec()->encode(['name' => "\xB1"]);
+    }
+
+    public function testTheLimitsAreWorkerSafeSoAContainerMayShareTheCodec(): void
+    {
+        // A validating hook cannot be readonly. A container locks on every boot (D-076), and its
+        // dev-mode compliance scan (DIAG-02) refuses a shared service's mutable property unless it
+        // carries #[WorkerSafe]: both limits are set once, at construction.
+        foreach (['maxBytes', 'maxDepth'] as $limit) {
+            $property = new ReflectionProperty(JsonCodec::class, $limit);
+
+            static::assertCount(1, $property->getAttributes(WorkerSafe::class), $limit);
+        }
     }
 }

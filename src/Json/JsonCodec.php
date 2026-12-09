@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Waffle\Commons\Serializer\Json;
 
+use IgorPhp\IgorBundle\Attribute\WorkerSafe;
 use InvalidArgumentException;
 use JsonException;
 use stdClass;
@@ -51,6 +52,7 @@ final class JsonCodec
      * @throws InvalidArgumentException When a limit is out of range.
      */
     public function __construct(
+        #[WorkerSafe(reason: 'a limit validated once, at construction; nothing reassigns it')]
         public private(set) int $maxBytes = self::DEFAULT_MAX_BYTES {
             set(int $value) {
                 if ($value < 1) {
@@ -63,6 +65,7 @@ final class JsonCodec
                 $this->maxBytes = $value;
             }
         },
+        #[WorkerSafe(reason: 'a limit validated once, at construction; nothing reassigns it')]
         public private(set) int $maxDepth = self::DEFAULT_MAX_DEPTH {
             set(int $value) {
                 if ($value < 1) {
