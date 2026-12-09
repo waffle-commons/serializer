@@ -8,11 +8,14 @@ use BackedEnum;
 use InvalidArgumentException;
 use Waffle\Commons\Contracts\Exception\Validation\ValidationExceptionInterface;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
+use Waffle\Commons\Serializer\Exception\NormalizerException;
+use Waffle\Commons\Utils\Dto\Shape\Enum\TypeKind;
 
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function get_debug_type;
 use function implode;
 use function is_array;
 use function is_bool;
@@ -66,7 +69,7 @@ final readonly class Payload
     /**
      * @throws InvalidPayloadException
      */
-    public static function int(array $data, string|int $key, string $path): int
+    public static function int(#[\SensitiveParameter] array $data, string|int $key, string $path): int
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -84,7 +87,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function float(array $data, string|int $key, string $path): float
+    public static function float(#[\SensitiveParameter] array $data, string|int $key, string $path): float
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -104,7 +107,7 @@ final readonly class Payload
     /**
      * @throws InvalidPayloadException
      */
-    public static function string(array $data, string|int $key, string $path): string
+    public static function string(#[\SensitiveParameter] array $data, string|int $key, string $path): string
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -120,7 +123,7 @@ final readonly class Payload
     /**
      * @throws InvalidPayloadException
      */
-    public static function bool(array $data, string|int $key, string $path): bool
+    public static function bool(#[\SensitiveParameter] array $data, string|int $key, string $path): bool
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -139,7 +142,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function object(array $data, string|int $key, string $path): array
+    public static function object(#[\SensitiveParameter] array $data, string|int $key, string $path): array
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -157,7 +160,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function list(array $data, string|int $key, string $path): array
+    public static function list(#[\SensitiveParameter] array $data, string|int $key, string $path): array
     {
         if (!array_key_exists($key, $data)) {
             self::missing($path, $key);
@@ -175,7 +178,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function intList(array $data, string $key, string $path): array
+    public static function intList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -193,7 +196,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function floatList(array $data, string $key, string $path): array
+    public static function floatList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -211,7 +214,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function stringList(array $data, string $key, string $path): array
+    public static function stringList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -229,7 +232,7 @@ final readonly class Payload
      *
      * @throws InvalidPayloadException
      */
-    public static function boolList(array $data, string $key, string $path): array
+    public static function boolList(#[\SensitiveParameter] array $data, string $key, string $path): array
     {
         $items = self::list($data, $key, $path);
         $field = self::path($path, $key);
@@ -261,6 +264,81 @@ final readonly class Payload
     }
 
     /**
+     * The elements of a scalar list a DTO holds, each checked against the kind
+     * its #[ListOf] declares, which PHP does not enforce. Both normalizers call
+     * it, so they emit and refuse the same lists. An int in a float list is a
+     * float, as PHP makes it for a typed float property.
+     *
+     * @internal Called by the generated normalizers and ShapeNormalizer; not an application API.
+     *
+     * @param string $field The list's property, for the message.
+     *
+     * @return list<int|float|string|bool>
+     *
+     * @throws NormalizerException When an element is not of the declared kind (null included).
+     */
+    public static function outputList(array $items, string $field, TypeKind $kind): array
+    {
+        $list = [];
+        $position = 0;
+        foreach (array_keys($items) as $key) {
+            // The element is kept in a one-element list and narrowed in place, never bound on its own.
+            $element = [$items[$key] ?? null];
+            $list[] = match (true) {
+                $kind === TypeKind::Int && is_int($element[0]) => $element[0],
+                $kind === TypeKind::Float && is_float($element[0]) => $element[0],
+                $kind === TypeKind::Float && is_int($element[0]) => (float) $element[0],
+                $kind === TypeKind::String && is_string($element[0]) => $element[0],
+                $kind === TypeKind::Bool && is_bool($element[0]) => $element[0],
+                default => throw NormalizerException::listElement(
+                    self::path($field, $position),
+                    $kind->value,
+                    get_debug_type($element[0]),
+                ),
+            };
+            ++$position;
+        }
+
+        return $list;
+    }
+
+    /**
+     * The elements of an enum or DTO list a DTO holds, each checked to be an
+     * instance of the class its #[ListOf] declares.
+     *
+     * @internal Called by the generated normalizers and ShapeNormalizer; not an application API.
+     *
+     * @template T of object
+     *
+     * @param string          $field The list's property, for the message.
+     * @param class-string<T> $class
+     *
+     * @return list<T>
+     *
+     * @throws NormalizerException When an element is not an instance of the class (null included).
+     */
+    public static function outputObjectList(array $items, string $field, string $class): array
+    {
+        $list = [];
+        $position = 0;
+        foreach (array_keys($items) as $key) {
+            $element = [$items[$key] ?? null];
+            if (!$element[0] instanceof $class) {
+                throw NormalizerException::listElement(
+                    self::path($field, $position),
+                    $class,
+                    get_debug_type($element[0]),
+                );
+            }
+
+            $list[] = $element[0];
+            ++$position;
+        }
+
+        return $list;
+    }
+
+    /**
      * Turns what a constructor or a `set` hook threw into a 422 at the right
      * path.
      *
@@ -268,6 +346,13 @@ final readonly class Payload
      * field is reported on the object at `$path` (or on no field at the root).
      * An {@see InvalidPayloadException} comes from a nested normalizer and
      * already carries its full path: it is returned unchanged.
+     *
+     * Only a {@see ValidationExceptionInterface} speaks to the client (RFC-011):
+     * its message is the 422's. A plain `InvalidArgumentException` may come
+     * from any code the constructor calls, so the 422 gets a generic message
+     * and the original stays its previous exception (the error handler's log
+     * line shows the generic message; a logger that reads the previous chain
+     * sees the original).
      */
     public static function rejected(
         ValidationExceptionInterface|InvalidArgumentException $exception,
@@ -277,7 +362,15 @@ final readonly class Payload
             return $exception;
         }
 
-        $field = $exception instanceof ValidationExceptionInterface ? $exception->getField() : null;
+        if (!$exception instanceof ValidationExceptionInterface) {
+            return new InvalidPayloadException(
+                $path === '' ? 'The payload is invalid.' : sprintf('Field "%s" is invalid.', $path),
+                $path === '' ? null : $path,
+                $exception,
+            );
+        }
+
+        $field = $exception->getField();
 
         return new InvalidPayloadException(
             $exception->getMessage(),
@@ -291,6 +384,7 @@ final readonly class Payload
     }
 
     private static function mistyped(
+        #[\SensitiveParameter]
         array $data,
         string|int $key,
         string $expected,
@@ -307,7 +401,7 @@ final readonly class Payload
     /**
      * The JSON type of `$data[$key]`, in the words of the error messages.
      */
-    private static function typeOf(array $data, string|int $key): string
+    private static function typeOf(#[\SensitiveParameter] array $data, string|int $key): string
     {
         return match (true) {
             !array_key_exists($key, $data), $data[$key] === null => 'null',

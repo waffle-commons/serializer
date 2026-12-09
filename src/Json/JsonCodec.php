@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Waffle\Commons\Serializer\Json;
 
+use IgorPhp\IgorBundle\Attribute\WorkerSafe;
+use InvalidArgumentException;
 use JsonException;
 use stdClass;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
@@ -14,6 +16,10 @@ use function array_is_list;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function json_last_error;
+use function json_last_error_msg;
+use function json_validate;
+use function sprintf;
 use function strlen;
 
 /**
@@ -28,18 +34,58 @@ use function strlen;
  * Encoding keeps a float's fraction (`2.0` stays `2.0`), and writes Unicode and
  * slashes unescaped: the output is UTF-8 JSON.
  */
-final readonly class JsonCodec
+final class JsonCodec
 {
     public const int DEFAULT_MAX_BYTES = 1_048_576;
     public const int DEFAULT_MAX_DEPTH = 64;
 
+    /** The deepest nesting json_decode() accepts. */
+    public const int MAX_DEPTH = 2_147_483_647;
+
     /**
-     * @param positive-int $maxBytes The longest body decoded, in bytes.
-     * @param positive-int $maxDepth The deepest nesting decoded.
+     * The limits are checked here, when the codec is built: a depth of 0 would make every decode throw an
+     * untranslated ValueError, and a byte limit of 0 would refuse every body.
+     *
+     * @param int $maxBytes The longest body decoded, in bytes: at least 1.
+     * @param int $maxDepth The deepest nesting decoded: from 1 to MAX_DEPTH.
+     *
+     * @throws InvalidArgumentException When a limit is out of range.
      */
     public function __construct(
-        public private(set) int $maxBytes = self::DEFAULT_MAX_BYTES,
-        public private(set) int $maxDepth = self::DEFAULT_MAX_DEPTH,
+        #[WorkerSafe(reason: 'a limit validated once, at construction; nothing reassigns it')]
+        public private(set) int $maxBytes = self::DEFAULT_MAX_BYTES {
+            set(int $value) {
+                if ($value < 1) {
+                    throw new InvalidArgumentException(sprintf(
+                        "The JSON codec's maxBytes must be at least 1, %d given.",
+                        $value,
+                    ));
+                }
+
+                $this->maxBytes = $value;
+            }
+        },
+        #[WorkerSafe(reason: 'a limit validated once, at construction; nothing reassigns it')]
+        public private(set) int $maxDepth = self::DEFAULT_MAX_DEPTH {
+            set(int $value) {
+                if ($value < 1) {
+                    throw new InvalidArgumentException(sprintf(
+                        "The JSON codec's maxDepth must be at least 1, %d given.",
+                        $value,
+                    ));
+                }
+
+                if ($value > self::MAX_DEPTH) {
+                    throw new InvalidArgumentException(sprintf(
+                        "The JSON codec's maxDepth must be at most %d, %d given.",
+                        self::MAX_DEPTH,
+                        $value,
+                    ));
+                }
+
+                $this->maxDepth = $value;
+            }
+        },
     ) {}
 
     /**
@@ -49,19 +95,22 @@ final readonly class JsonCodec
      * @throws MalformedPayloadException When it is not JSON, or nests deeper than `$maxDepth`.
      * @throws InvalidPayloadException   When it is JSON but not an object.
      */
-    public function decodeObject(string $json): array
+    public function decodeObject(#[\SensitiveParameter] string $json): array
     {
         if (strlen($json) > $this->maxBytes) {
             throw new PayloadTooLargeException($this->maxBytes);
         }
 
-        try {
-            // json_decode() returns its result untyped: it is kept in a one-element
-            // list and narrowed in place, never bound on its own.
-            $decoded = [json_decode($json, true, $this->maxDepth, JSON_THROW_ON_ERROR)];
-        } catch (JsonException $exception) {
-            throw new MalformedPayloadException($exception);
+        // Validated first: a JsonException thrown by json_decode() would keep the whole
+        // body in its internal frame, past this parameter's #[\SensitiveParameter].
+        // The exception built here starts in this frame, which is redacted.
+        if (!json_validate($json, $this->maxDepth)) {
+            throw new MalformedPayloadException(new JsonException(json_last_error_msg(), json_last_error()));
         }
+
+        // Valid JSON within the depth, so it decodes. json_decode() returns its result
+        // untyped: it is kept in a one-element list and narrowed in place.
+        $decoded = [json_decode($json, true, $this->maxDepth)];
 
         // `{}` decodes to `[]`: an empty array is the empty object.
         if (!is_array($decoded[0]) || $decoded[0] !== [] && array_is_list($decoded[0])) {

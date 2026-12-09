@@ -35,7 +35,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureBlankNormalizer implemen
      * @throws InvalidPayloadException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Blank
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Blank
     {
         return self::fromArray($data, $path);
     }
@@ -51,7 +51,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureBlankNormalizer implemen
     /**
      * @throws InvalidPayloadException
      */
-    public static function fromArray(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Blank
+    public static function fromArray(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Blank
     {
         try {
             return new \WaffleTests\Commons\Serializer\Fixture\Blank();

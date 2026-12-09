@@ -32,8 +32,10 @@ $json = $serializer->serialize($receipt);                     // DTO → JSON
 
 - **Hydration always goes through the constructor**, with named arguments, so `set` hooks validate every value.
   Nothing writes a property directly.
-- **Out:** the readable properties (`get` hooks run, write-only virtual properties are skipped). **In:** the
-  constructor parameters. A `password` parameter can come in while a `passwordHash` property goes out.
+- **Out:** every readable property (`get` hooks run, write-only virtual properties are skipped). **In:** the
+  constructor parameters. So a credential never sits in a public property: a `password` that comes in is kept in a
+  private property, or out of the DTO altogether, and no public `get` hook computes anything from it (a hooked
+  property is written too). When what comes in and what goes out differ, give each its own DTO.
 - **Types:** `int`, `float` (an integer is accepted), `string`, `bool`, backed enums (as their backing value),
   nested `#[Dto]`s and lists declared with `#[ListOf]`, each optionally nullable.
 - **Keys** are the property and parameter names, unchanged. An unknown key is ignored. An absent key takes the
@@ -45,7 +47,7 @@ $json = $serializer->serialize($receipt);                     // DTO → JSON
 | Provider | When | How |
 | :--- | :--- | :--- |
 | The generated index (`NormalizerCompiler`) | production | One generated `final readonly` class per DTO: plain property reads out, a plain constructor call in. No reflection at request time. |
-| `Normalizer\ShapeNormalizerProvider` | development | Reads the DTO shape on demand and normalizes by reflection. No build step. |
+| `Normalizer\ShapeNormalizerProvider` | development | Reads the DTO shape on demand, each DTO and enum a lookup reaches once, and normalizes by reflection. No build step. |
 
 Both run every check through `Normalizer\Payload`, so they accept, reject and word errors identically. The test
 suite holds them to it on every case. `NormalizerCompiler::compile()` returns the generated files (file name →
@@ -54,8 +56,20 @@ source), one class per file, deterministic, and written to pass Mago's linter an
 **Build and load.** `bin/waffle serializer:compile` (`Command\CompileCommand`, registered in `bin/waffle` next to the
 console commands) scans `--source` (default `src`) for `#[Dto]` classes and writes their normalizers, one file per
 class and each atomically, to `--output` (default `var/cache/serializer`); a file a previous run generated for a
-DTO that no longer exists is removed, any other file is left alone. At boot,
-`Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
+DTO that no longer exists is removed, any other file is left alone.
+
+`bin/waffle serializer:compile` also writes `serializer-manifest.json`, the SHA-256 of each generated file, and the
+loader requires only the files the manifest names, each matching its digest and carrying the generated marker: a stray
+PHP file next to them never runs, and a build without a manifest (one compiled before beta8) is not loaded until it is
+rebuilt. The manifest is a checksum list in the same directory, not a signature: whoever can write the directory can
+rewrite it too. So compile at build time into a directory the running workers cannot write, and point the loader at
+it; the default `var/cache/serializer` is writable by the workers in the skeleton's production image, so override
+`--output` there. The command creates a missing directory with mode 0755; it leaves an existing one as it is.
+
+Run `serializer:compile` (like the Maker) with the `php` CLI: each generated file is linted with `php -l`, and the
+lint refuses `frankenphp php-cli`, whose `-l` runs the file instead of checking it, so the command would fail closed.
+
+At boot, `Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
 backed by the interpreted provider for any DTO the build did not cover (`Normalizer\FallbackNormalizerProvider`);
 otherwise — the flag off, the files missing or broken — the interpreted provider, with a log line saying why.
 Every successful load also logs that the build is not checked against the current code: re-run the command after
@@ -78,10 +92,10 @@ representations are post-v1.
 | `Exception\InvalidPayloadException` | 422 | A field is missing, mistyped, not one of an enum's values, or rejected by a `set` hook. `getField()` is its path from the root: `email`, `shipping.city`, `lines[2].quantity`. |
 | `Exception\MalformedPayloadException` | 400 | The body is not JSON, or nests deeper than the codec's limit (64 by default). |
 | `Exception\PayloadTooLargeException` | 413 | The body is longer than the codec's limit (1 MiB by default); it is not parsed. |
-| `Exception\NormalizerException` | 500 | A class has no normalizer, or is a `#[Dto]` the serializer cannot represent: a wiring mistake. |
+| `Exception\NormalizerException` | 500 | A class has no normalizer, or is a `#[Dto]` the serializer cannot represent (a wiring mistake), or a DTO the application built holds a list element of another kind than its `#[ListOf]`, `null` included. |
 | `Exception\NotAcceptableException` | 406 | The request's `Accept` header rules JSON out (`ContentNegotiationMiddleware`). |
 
-The error handler renders them; a 422 shows the message and the field, as for any validation failure.
+The error handler renders them; a 422 shows the message and the field, as for any validation failure. A `set` hook or a constructor that throws a `ValidationExceptionInterface` (RFC-011) gives the 422 its message; a plain `InvalidArgumentException` gives a generic one (`Field "owner" is invalid.`, `The payload is invalid.` at the root) and stays its previous exception: the error handler's log line shows the generic message, and a logger that reads the previous chain sees the original.
 
 ## 📦 Installation
 
