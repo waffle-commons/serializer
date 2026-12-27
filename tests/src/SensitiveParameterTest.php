@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace WaffleTests\Commons\Serializer;
 
+use JsonException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Throwable;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Exception\MalformedPayloadException;
+use Waffle\Commons\Serializer\Exception\NormalizerException;
 use Waffle\Commons\Serializer\Json\JsonCodec;
 use Waffle\Commons\Serializer\Normalizer\NormalizerProviderInterface;
 use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
@@ -18,6 +20,7 @@ use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use Waffle\Commons\Serializer\Serializer;
 use WaffleTests\Commons\Serializer\Compiled\CompiledNormalizers;
 use WaffleTests\Commons\Serializer\Fixture\Account;
+use WaffleTests\Commons\Serializer\Fixture\Contact;
 use WaffleTests\Commons\Serializer\Fixture\Customer;
 
 /**
@@ -79,6 +82,24 @@ final class SensitiveParameterTest extends AbstractTestCase
             new Serializer($normalizers)->deserialize($json, $class);
             static::fail('The body was accepted.');
         } catch (InvalidPayloadException|MalformedPayloadException $exception) {
+            static::assertSame([], self::framesHolding($exception, self::NEEDLE));
+        } finally {
+            if (is_string($previous)) {
+                ini_set('zend.exception_ignore_args', $previous);
+            }
+        }
+    }
+
+    /** A DTO that cannot be encoded (a string that is not UTF-8) keeps its values out of the trace too. */
+    public function testADtoThatCannotBeEncodedLeavesNoSecretInATrace(): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            new Serializer(new ShapeNormalizerProvider())->serialize(new Contact(self::NEEDLE . "\xB1", null));
+            static::fail('The DTO was encoded.');
+        } catch (NormalizerException $exception) {
+            static::assertInstanceOf(JsonException::class, $exception->getPrevious());
             static::assertSame([], self::framesHolding($exception, self::NEEDLE));
         } finally {
             if (is_string($previous)) {

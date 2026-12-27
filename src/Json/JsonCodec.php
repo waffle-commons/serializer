@@ -125,11 +125,15 @@ final class JsonCodec
      *
      * @throws JsonException When a value cannot be encoded (a string that is not UTF-8).
      */
-    public function encode(array|stdClass $value): string
+    public function encode(#[\SensitiveParameter] array|stdClass $value): string
     {
-        return json_encode(
-            $value,
-            JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
-        );
+        // No JSON_THROW_ON_ERROR: the exception json_encode() throws by itself would keep the whole value in its
+        // internal frame, as in decodeObject(). The one built here starts in this frame, which is redacted.
+        $json = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json === false) {
+            throw new JsonException(json_last_error_msg(), json_last_error());
+        }
+
+        return $json;
     }
 }
