@@ -71,7 +71,9 @@ lint refuses `frankenphp php-cli`, whose `-l` runs the file instead of checking 
 
 At boot, `Normalizer\CompiledNormalizerLoader::load()` returns the compiled index when `WAFFLE_AOT=1` and the files load,
 backed by the interpreted provider for any DTO the build did not cover (`Normalizer\FallbackNormalizerProvider`);
-otherwise — the flag off, the files missing or broken — the interpreted provider, with a log line saying why.
+otherwise — the flag off, the files missing or broken, or a build the running process can write — the interpreted
+provider, with a log line saying why. In development, where one user compiles and serves, pass
+`requireWriteProtected: false` to load the build anyway.
 Every successful load also logs that the build is not checked against the current code: re-run the command after
 any change to a DTO, as for `container:compile`.
 

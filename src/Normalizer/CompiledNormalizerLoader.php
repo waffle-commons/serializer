@@ -48,7 +48,7 @@ use function strtolower;
  * serves stale normalizers: every successful load says so in the log, with the
  * command to rebuild. Loading happens once, at boot.
  *
- * With `requireWriteProtected` on, a build the worker could rewrite is refused
+ * Unless `requireWriteProtected` is turned off, a build the worker could rewrite is refused
  * before any of it is included (S-A08-02): the directory, the manifest or a
  * listed file writable by the running process, or group- or world-writable.
  */
@@ -70,12 +70,12 @@ final readonly class CompiledNormalizerLoader
     private const int SHARED_WRITE_BITS = 0o022;
 
     /**
-     * @param bool $requireWriteProtected When true, a build the running process can write (the directory, the
-     *                                    manifest or a listed file), or that is group- or world-writable, is
-     *                                    refused and the interpreted provider serves: a file-write primitive in
-     *                                    the worker must never become code execution at the next boot. Turn it
-     *                                    on outside development, with the build compiled at image build into a
-     *                                    directory the worker cannot write.
+     * @param bool $requireWriteProtected When true, the default, a build the running process can write (the
+     *                                    directory, the manifest or a listed file), or that is group- or
+     *                                    world-writable, is refused and the interpreted provider serves: a
+     *                                    file-write primitive in the worker must never become code execution at
+     *                                    the next boot. Compile the build at image build, into a directory the
+     *                                    worker cannot write; pass false in development only.
      */
     public function __construct(
         private string $directory,
@@ -83,7 +83,7 @@ final readonly class CompiledNormalizerLoader
         private string $index = NormalizerCompiler::DEFAULT_INDEX,
         private LoggerInterface $logger = new NullLogger(),
         private NormalizerProviderInterface $interpreted = new ShapeNormalizerProvider(),
-        private bool $requireWriteProtected = false,
+        private bool $requireWriteProtected = true,
     ) {}
 
     public function load(): NormalizerProviderInterface

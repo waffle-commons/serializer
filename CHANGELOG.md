@@ -33,6 +33,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
   refused a codec registered as a shared instance. Both limits are set once, at construction.
 
 ### Changed
+- `CompiledNormalizerLoader` refuses, by default, a compiled build that the running process can write, or that is group- or world-writable, and the interpreted provider serves instead: `requireWriteProtected` is now true by default. Compile the normalizers at image build, into a directory the workers cannot write; pass `requireWriteProtected: false` in development only.
 - M-api-async-06 (LOW, L): internal split, no behaviour change: the compiler emits each normalizer through an encode and a decode emitter (`Compiler\EncoderEmitter`, `Compiler\DecoderEmitter`, a per-class `Compiler\ClassContext` instead of by-reference accumulators, `Compiler\PhpSource` for the source text), and `ShapeNormalizer` delegates to `Normalizer\ShapeEncoder` and `Normalizer\ShapeDecoder`; all `@internal`.
 - M-api-async-15 (INFO, S): the compiler names the classes the generated code imports with `::class`, so the analyzer follows a rename.
 - M-api-async-09 (LOW, S): `serializer:compile` skips, and names, a `#[Dto]` enum instead of failing the whole tree, as the interpreted provider ignores it; a `#[Dto]` class it cannot build (abstract, a private constructor) still fails both paths with its reason.

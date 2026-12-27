@@ -97,9 +97,28 @@ final class CompiledNormalizerLoaderWriteProtectionTest extends TestCase
     {
         $this->build('Unprotected', 0o644, 0o755);
 
-        $provider = new CompiledNormalizerLoader($this->directory, self::NAMESPACE . 'Unprotected')->load();
+        $provider = new CompiledNormalizerLoader(
+            $this->directory,
+            self::NAMESPACE . 'Unprotected',
+            requireWriteProtected: false,
+        )->load();
 
         static::assertInstanceOf(FallbackNormalizerProvider::class, $provider);
+    }
+
+    public function testALoadIsProtectedByDefault(): void
+    {
+        $this->build('ByDefault', 0o644, 0o755);
+        $interpreted = new ShapeNormalizerProvider();
+
+        $loader = new CompiledNormalizerLoader(
+            $this->directory,
+            self::NAMESPACE . 'ByDefault',
+            interpreted: $interpreted,
+        );
+
+        static::assertSame($interpreted, $loader->load());
+        static::assertFalse(class_exists(self::NAMESPACE . 'ByDefault\\CompiledNormalizers', false));
     }
 
     private function assertRefused(string $namespace, string $why): void

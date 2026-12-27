@@ -74,6 +74,7 @@ final class CompiledNormalizerLoaderTest extends TestCase
             Fixtures::GOLDEN_DIRECTORY,
             Fixtures::COMPILED_NAMESPACE,
             logger: $logger,
+            requireWriteProtected: false,
         )->load();
 
         static::assertInstanceOf(FallbackNormalizerProvider::class, $provider);
@@ -111,6 +112,7 @@ final class CompiledNormalizerLoaderTest extends TestCase
             'WaffleTests\\Commons\\Serializer\\Aot\\NotAProvider',
             logger: $logger,
             interpreted: $interpreted,
+            requireWriteProtected: false,
         );
 
         static::assertSame($interpreted, $loader->load());
@@ -128,6 +130,7 @@ final class CompiledNormalizerLoaderTest extends TestCase
             'App\\Elsewhere',
             logger: $logger,
             interpreted: $interpreted,
+            requireWriteProtected: false,
         );
 
         static::assertSame($interpreted, $loader->load());
@@ -147,6 +150,7 @@ final class CompiledNormalizerLoaderTest extends TestCase
             self::FIXTURES . '/throwing',
             logger: $logger,
             interpreted: $interpreted,
+            requireWriteProtected: false,
         );
 
         static::assertSame($interpreted, $loader->load());
@@ -162,6 +166,7 @@ final class CompiledNormalizerLoaderTest extends TestCase
         $provider = new CompiledNormalizerLoader(
             self::FIXTURES . '/stray',
             'WaffleTests\\Commons\\Serializer\\Aot\\Stray',
+            requireWriteProtected: false,
         )->load();
 
         static::assertInstanceOf(FallbackNormalizerProvider::class, $provider, 'The listed build loads.');
