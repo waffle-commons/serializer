@@ -75,7 +75,7 @@ otherwise — the flag off, the files missing or broken, or a build the running 
 provider, with a log line saying why. In development, where one user compiles and serves, pass
 `requireWriteProtected: false` to load the build anyway.
 Every successful load also logs that the build is not checked against the current code: re-run the command after
-any change to a DTO, as for `container:compile`.
+any change to a DTO.
 
 ## 🤝 Content negotiation
 

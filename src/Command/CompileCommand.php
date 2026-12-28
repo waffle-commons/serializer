@@ -49,7 +49,7 @@ use function unlink;
  * generated for a DTO that no longer exists is removed; any other file in the
  * directory is left alone.
  *
- * Like `container:compile`, it runs at build time, after every change to a DTO.
+ * It runs at build time, after every change to a DTO.
  */
 final readonly class CompileCommand implements CommandInterface
 {
