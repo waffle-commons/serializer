@@ -37,5 +37,5 @@ interface DtoNormalizerInterface
      * @throws InvalidPayloadException When a field is missing, mistyped or rejected by the DTO.
      * @throws NormalizerException     When a nested DTO has no normalizer.
      */
-    public function denormalize(array $data, string $path = ''): object;
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): object;
 }

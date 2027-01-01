@@ -1,0 +1,20 @@
+{
+    "generator": "waffle-commons/serializer",
+    "files": {
+        "CompiledNormalizers.php": "3b4c4ea753e767fe04ceda76c8e7a94d8e609c90e2354af651afc176743a2661",
+        "WaffleTestsCommonsSerializerFixtureAccountNormalizer.php": "8a05b51b47050da172a17545b4c6b458cf3263b5fe9be2f5524e8a6557c346eb",
+        "WaffleTestsCommonsSerializerFixtureAddressNormalizer.php": "11a8bb122f1a587dbc4ac950d38e56bd6e7cf6dcee30682d393be02a113c52d0",
+        "WaffleTestsCommonsSerializerFixtureBlankNormalizer.php": "a3abfbbb4edf9bf04ef82017dfaa720429f2b4b1efedba453ce69c8f97d9e0a7",
+        "WaffleTestsCommonsSerializerFixtureClashABC2Normalizer.php": "23030bc5df261da0febd38cf7dff2ead454b61dec94758e8e443140346d14471",
+        "WaffleTestsCommonsSerializerFixtureClashABCNormalizer.php": "db49f5e7430a68c0c15ac95450a437dcbe8493a76ae94d51791e615c39cbaa93",
+        "WaffleTestsCommonsSerializerFixtureContactNormalizer.php": "8d0471d51a5d3b695017eb753647db0d016fec20c8a066ac2803b34953bc9ce6",
+        "WaffleTestsCommonsSerializerFixtureCustomerNormalizer.php": "44fcc994ec8155630c13e019e69d85378c279f6df5194d67c8b49c8683321289",
+        "WaffleTestsCommonsSerializerFixtureDefaultsNormalizer.php": "4dc433d54385b221acb21a7cd202bcf07c80732eaa94e5259e1b8189732227c4",
+        "WaffleTestsCommonsSerializerFixtureEnvelopeNormalizer.php": "370cd3664962fcbe75952dc205762d293fa00eba99a601169ee9f9a360cc9ff8",
+        "WaffleTestsCommonsSerializerFixtureMarkerNormalizer.php": "1cfbb1886f9f1330a22eb5d08b24c7e7fcec8a048bfbe49747d50784c1408d4a",
+        "WaffleTestsCommonsSerializerFixtureMeasuresNormalizer.php": "19b9a1577faa95dc466836059af4d99688bedbb1f3d523d6a45fbbf327010829",
+        "WaffleTestsCommonsSerializerFixtureOrderLineNormalizer.php": "1cdffee9ad9dc46ab7b725f62b053f9eef205f96265f175af49bf5d4e3ee9b40",
+        "WaffleTestsCommonsSerializerFixtureOrderNormalizer.php": "a548994575c0b366291070c59b96401b8e8ad2d7aad919b4df352b2d19b9be5b",
+        "WaffleTestsCommonsSerializerFixtureTreeNodeNormalizer.php": "51bf1c044485935b9f946e005351e2e3d39f934a68162c5b57b4eb1db4c4d049"
+    }
+}

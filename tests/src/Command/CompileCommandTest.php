@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WaffleTests\Commons\Serializer\Command;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Waffle\Commons\Contracts\Console\CommandInterface;
 use Waffle\Commons\Contracts\Console\Enum\ExitCode;
 use Waffle\Commons\Serializer\Command\CompileCommand;
@@ -73,6 +74,7 @@ final class CompileCommandTest extends TestCase
                 'CompiledNormalizers.php',
                 'WaffleTestsCommonsSerializerFixtureClashABC2Normalizer.php',
                 'WaffleTestsCommonsSerializerFixtureClashABCNormalizer.php',
+                'serializer-manifest.json',
             ],
             self::files($target),
         );
@@ -101,6 +103,106 @@ final class CompileCommandTest extends TestCase
         static::assertSame(ExitCode::SUCCESS->value, $code);
         static::assertFalse(is_file($target . '/OldNormalizer.php'));
         static::assertTrue(is_file($target . '/Keep.php'));
+    }
+
+    /**
+     * The namespace goes verbatim into every generated file, so it must be a PHP qualified name: `php -l` alone
+     * would pass an injected statement.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function namespacesThatAreNotQualifiedNames(): iterable
+    {
+        yield 'an injected statement' => ['App; echo 1; namespace X'];
+        yield 'a hyphen' => ['App-Generated'];
+        yield 'a leading separator' => ['\\App'];
+        yield 'a trailing separator' => ['App\\'];
+        yield 'a space' => ['App Generated'];
+        yield 'a digit first' => ['1App'];
+    }
+
+    #[DataProvider('namespacesThatAreNotQualifiedNames')]
+    public function testRefusesANamespaceThatIsNotAQualifiedName(string $namespace): void
+    {
+        $target = self::WORK_DIRECTORY . '/refused';
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => self::CLASH_SOURCE,
+            'output' => $target,
+            'namespace' => $namespace,
+        ]), $output);
+
+        static::assertSame(ExitCode::USAGE->value, $code);
+        static::assertStringStartsWith('--namespace must be a PHP qualified name', $output->err);
+        static::assertDirectoryDoesNotExist($target, 'Nothing is written.');
+    }
+
+    /**
+     * M-api-async-09: a #[Dto] enum is not a DTO, for the compiler as for the interpreted provider: it is skipped
+     * and named instead of aborting the whole build.
+     */
+    public function testSkipsAndNamesAnEnumMarkedDtoInsteadOfFailing(): void
+    {
+        $target = self::WORK_DIRECTORY . '/mixed';
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => __DIR__ . '/../Fixture/Mixed',
+            'output' => $target,
+        ]), $output);
+
+        static::assertSame(ExitCode::SUCCESS->value, $code, $output->err);
+        static::assertStringContainsString(
+            'Skipped WaffleTests\\Commons\\Serializer\\Fixture\\Mixed\\Kind: an enum is not a DTO.',
+            $output->out,
+        );
+        $compiled = glob($target . '/*Item*.php');
+        static::assertIsArray($compiled);
+        static::assertCount(1, $compiled, 'The one DTO is compiled.');
+    }
+
+    /**
+     * A #[Dto] class the reader cannot build (abstract) is an author's mistake: the build still fails with the
+     * reason, as the interpreted path does, rather than leaving the DTO out silently.
+     */
+    public function testAnAbstractDtoStillFailsTheBuildWithItsReason(): void
+    {
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => __DIR__ . '/../Fixture/AbstractDto',
+            'output' => self::WORK_DIRECTORY . '/abstract',
+        ]), $output);
+
+        static::assertSame(ExitCode::DATA_ERR->value, $code);
+        static::assertStringContainsString('is not instantiable', $output->err);
+    }
+
+    /**
+     * A namespace the grammar accepts but PHP does not parse (`namespace` itself) is stopped by the lint: the
+     * previous build stays as it was, and no temporary file is left.
+     */
+    public function testALintRefusalKeepsThePreviousBuildAndLeavesNoTemporaryFile(): void
+    {
+        $target = self::WORK_DIRECTORY . '/linted';
+        new CompileCommand()->execute(new ArrayInput([
+            'source' => self::CLASH_SOURCE,
+            'output' => $target,
+        ]), new BufferedOutput());
+        $before = self::files($target);
+        $output = new BufferedOutput();
+
+        $code = new CompileCommand()->execute(new ArrayInput([
+            'source' => self::CLASH_SOURCE,
+            'output' => $target,
+            'namespace' => 'namespace',
+        ]), $output);
+
+        static::assertSame(ExitCode::CONFIG->value, $code);
+        static::assertStringStartsWith('A generated file failed (or could not get) the PHP syntax check', $output->err);
+        static::assertSame($before, self::files($target), 'The previous build is kept.');
+        static::assertSame([], glob($target . '/*.tmp'), 'No temporary file is left.');
     }
 
     public function testRefusesASourceDirectoryThatDoesNotExist(): void

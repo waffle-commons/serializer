@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace WaffleTests\Commons\Serializer\Json;
 
+use IgorPhp\IgorBundle\Attribute\WorkerSafe;
+use InvalidArgumentException;
 use JsonException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionProperty;
 use stdClass;
 use Waffle\Commons\Serializer\Exception\InvalidPayloadException;
 use Waffle\Commons\Serializer\Exception\MalformedPayloadException;
@@ -20,6 +23,54 @@ use WaffleTests\Commons\Serializer\AbstractTestCase;
 #[CoversClass(InvalidPayloadException::class)]
 final class JsonCodecTest extends AbstractTestCase
 {
+    /**
+     * A limit that is not positive is refused when the codec is built, not at the first request (a depth of 0
+     * made json_decode() throw an untranslated ValueError, a 500).
+     *
+     * @return iterable<string, array{array{maxBytes?: int, maxDepth?: int}, string}>
+     */
+    public static function invalidLimits(): iterable
+    {
+        yield 'no bytes' => [['maxBytes' => 0], 'The JSON codec\'s maxBytes must be at least 1, 0 given.'];
+        yield 'negative bytes' => [['maxBytes' => -1], 'The JSON codec\'s maxBytes must be at least 1, -1 given.'];
+        yield 'no depth' => [['maxDepth' => 0], 'The JSON codec\'s maxDepth must be at least 1, 0 given.'];
+        yield 'a depth past PHP\'s' => [
+            ['maxDepth' => 2_147_483_648],
+            'The JSON codec\'s maxDepth must be at most 2147483647, 2147483648 given.',
+        ];
+    }
+
+    /**
+     * @param array{maxBytes?: int, maxDepth?: int} $limits
+     */
+    #[DataProvider('invalidLimits')]
+    public function testRefusesALimitItCannotHonour(array $limits, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new JsonCodec(...$limits);
+    }
+
+    public function testKeepsItsLimitsReadable(): void
+    {
+        $codec = new JsonCodec(maxBytes: 10, maxDepth: 3);
+
+        static::assertSame(10, $codec->maxBytes);
+        static::assertSame(3, $codec->maxDepth);
+    }
+
+    public function testAcceptsTheBoundariesOfEachLimit(): void
+    {
+        $lowest = new JsonCodec(maxBytes: 1, maxDepth: 1);
+        static::assertSame(1, $lowest->maxBytes);
+        static::assertSame(1, $lowest->maxDepth);
+
+        $deepest = new JsonCodec(maxDepth: JsonCodec::MAX_DEPTH);
+        static::assertSame(JsonCodec::MAX_DEPTH, $deepest->maxDepth);
+        static::assertSame(['a' => 1], $deepest->decodeObject('{"a":1}'), 'The deepest limit json_decode() accepts.');
+    }
+
     public function testDecodesAnObject(): void
     {
         $codec = new JsonCodec();
@@ -110,5 +161,17 @@ final class JsonCodecTest extends AbstractTestCase
         $this->expectException(JsonException::class);
 
         new JsonCodec()->encode(['name' => "\xB1"]);
+    }
+
+    public function testTheLimitsAreWorkerSafeSoAContainerMayShareTheCodec(): void
+    {
+        // A validating hook cannot be readonly. A container locks on every boot (D-076), and its
+        // dev-mode compliance scan (DIAG-02) refuses a shared service's mutable property unless it
+        // carries #[WorkerSafe]: both limits are set once, at construction.
+        foreach (['maxBytes', 'maxDepth'] as $limit) {
+            $property = new ReflectionProperty(JsonCodec::class, $limit);
+
+            static::assertCount(1, $property->getAttributes(WorkerSafe::class), $limit);
+        }
     }
 }

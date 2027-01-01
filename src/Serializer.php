@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Waffle\Commons\Serializer;
 
+use InvalidArgumentException;
 use JsonException;
 use stdClass;
 use Waffle\Commons\Contracts\Serializer\DtoSerializerInterface;
@@ -35,6 +36,10 @@ use Waffle\Commons\Serializer\Normalizer\NormalizerProviderInterface;
  */
 final readonly class Serializer implements DtoSerializerInterface
 {
+    /**
+     * @throws InvalidArgumentException Never with the default codec, whose limits are valid; JsonCodec checks
+     *                                  the limits it is given.
+     */
     public function __construct(
         private NormalizerProviderInterface $normalizers,
         private JsonCodec $codec = new JsonCodec(),
@@ -77,7 +82,7 @@ final readonly class Serializer implements DtoSerializerInterface
      * @throws NormalizerException     When the class has no normalizer.
      */
     #[\Override]
-    public function denormalize(array $data, string $class): object
+    public function denormalize(#[\SensitiveParameter] array $data, string $class): object
     {
         $dto = $this->normalizer($class)->denormalize($data);
         if (!$dto instanceof $class) {
@@ -120,7 +125,7 @@ final readonly class Serializer implements DtoSerializerInterface
      * @throws NormalizerException       When the class has no normalizer.
      */
     #[\Override]
-    public function deserialize(string $json, string $class): object
+    public function deserialize(#[\SensitiveParameter] string $json, string $class): object
     {
         return $this->denormalize($this->codec->decodeObject($json), $class);
     }

@@ -37,13 +37,15 @@ final readonly class WaffleTestsCommonsSerializerFixtureDefaultsNormalizer imple
      * @throws InvalidPayloadException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Defaults
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Defaults
     {
         return self::fromArray($data, $path);
     }
 
     /**
      * @return array<string, int|float|string|bool|array|\stdClass|null>
+     *
+     * @throws NormalizerException When a list the DTO holds has an element of another kind than declared.
      */
     public static function toArray(\WaffleTests\Commons\Serializer\Fixture\Defaults $dto): array
     {
@@ -61,7 +63,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureDefaultsNormalizer imple
     /**
      * @throws InvalidPayloadException
      */
-    public static function fromArray(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Defaults
+    public static function fromArray(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Defaults
     {
         try {
             return new \WaffleTests\Commons\Serializer\Fixture\Defaults(

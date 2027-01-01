@@ -10,6 +10,8 @@ use Waffle\Commons\Contracts\Attribute\Dto;
 use Waffle\Commons\Serializer\Exception\NormalizerException;
 use Waffle\Commons\Serializer\Normalizer\DtoNormalizerInterface;
 use Waffle\Commons\Serializer\Normalizer\NormalizerProviderInterface;
+use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
+use Waffle\Commons\Serializer\Normalizer\ShapeEncoder;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use Waffle\Commons\Utils\Dto\Shape\DtoShape;
@@ -23,6 +25,8 @@ use WaffleTests\Commons\Serializer\Fixture\Sealed;
 use WaffleTests\Commons\Serializer\Fixture\Status;
 
 #[CoversClass(ShapeNormalizer::class)]
+#[CoversClass(ShapeDecoder::class)]
+#[CoversClass(ShapeEncoder::class)]
 #[CoversClass(ShapeNormalizerProvider::class)]
 #[CoversClass(NormalizerException::class)]
 final class ShapeNormalizerTest extends AbstractTestCase

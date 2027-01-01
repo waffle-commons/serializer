@@ -22,6 +22,13 @@ final readonly class ArrayInput implements InputInterface
         return $default;
     }
 
+    /** This double holds no positional values, so there is nothing to bind. */
+    #[\Override]
+    public function withArgumentNames(array $names): static
+    {
+        return $this;
+    }
+
     #[\Override]
     public function getOption(string $name, ?string $default = null): ?string
     {

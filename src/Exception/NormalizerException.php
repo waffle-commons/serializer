@@ -36,6 +36,14 @@ final class NormalizerException extends LogicException implements SerializerExce
         return new self(sprintf('The normalizer for "%s" was given a "%s".', $expected, get_debug_type($given)));
     }
 
+    /**
+     * A list a DTO holds has an element of another kind than its #[ListOf] declares: PHP does not enforce it.
+     */
+    public static function listElement(string $field, string $expected, string $given): self
+    {
+        return new self(sprintf('Field "%s" must hold %s, %s given.', $field, $expected, $given));
+    }
+
     public static function unsupported(UnsupportedDtoShapeException $previous): self
     {
         return new self($previous->getMessage(), 0, $previous);

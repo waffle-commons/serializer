@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Waffle\Commons\Serializer\Json\JsonCodec;
 use Waffle\Commons\Serializer\Normalizer\Payload;
+use Waffle\Commons\Serializer\Normalizer\ShapeDecoder;
+use Waffle\Commons\Serializer\Normalizer\ShapeEncoder;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizer;
 use Waffle\Commons\Serializer\Normalizer\ShapeNormalizerProvider;
 use Waffle\Commons\Serializer\Serializer;
@@ -28,7 +30,6 @@ use WaffleTests\Commons\Serializer\Fixture\Priority;
 use WaffleTests\Commons\Serializer\Fixture\Status;
 use WaffleTests\Commons\Serializer\Fixture\TreeNode;
 
-use function hash;
 use function str_repeat;
 
 /**
@@ -37,6 +38,8 @@ use function str_repeat;
  */
 #[CoversClass(Serializer::class)]
 #[CoversClass(ShapeNormalizer::class)]
+#[CoversClass(ShapeDecoder::class)]
+#[CoversClass(ShapeEncoder::class)]
 #[CoversClass(ShapeNormalizerProvider::class)]
 #[CoversClass(Payload::class)]
 #[CoversClass(JsonCodec::class)]
@@ -66,16 +69,12 @@ final class RoundTripTest extends AbstractTestCase
         yield 'hooks and visibility' => [
             Customer::class,
             '{"id":"c-1","email":"Ada@Example.COM","password":"' . $secret . '"}',
-            '{"email":"ada@example.com","passwordHash":"'
-                . hash('sha256', $secret)
-                . '","display":"ada@example.com","id":"c-1","nickname":null}',
+            '{"email":"ada@example.com","display":"ada@example.com","id":"c-1","nickname":null}',
         ];
         yield 'a computed property' => [
             Account::class,
             '{"owner":{"id":"c-2","email":"bob@example.com","password":"' . $secret . '","nickname":"Bobby"}}',
-            '{"owner":{"email":"bob@example.com","passwordHash":"'
-                . hash('sha256', $secret)
-                . '","display":"Bobby","id":"c-2","nickname":"Bobby"}}',
+            '{"owner":{"email":"bob@example.com","display":"Bobby","id":"c-2","nickname":"Bobby"}}',
         ];
         yield 'a tree, through a list of itself' => [
             TreeNode::class,

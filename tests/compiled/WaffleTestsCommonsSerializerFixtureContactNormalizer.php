@@ -37,13 +37,15 @@ final readonly class WaffleTestsCommonsSerializerFixtureContactNormalizer implem
      * @throws InvalidPayloadException
      */
     #[\Override]
-    public function denormalize(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Contact
+    public function denormalize(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Contact
     {
         return self::fromArray($data, $path);
     }
 
     /**
      * @return array<string, int|float|string|bool|array|\stdClass|null>
+     *
+     * @throws NormalizerException When a list the DTO holds has an element of another kind than declared.
      */
     public static function toArray(\WaffleTests\Commons\Serializer\Fixture\Contact $dto): array
     {
@@ -56,7 +58,7 @@ final readonly class WaffleTestsCommonsSerializerFixtureContactNormalizer implem
     /**
      * @throws InvalidPayloadException
      */
-    public static function fromArray(array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Contact
+    public static function fromArray(#[\SensitiveParameter] array $data, string $path = ''): \WaffleTests\Commons\Serializer\Fixture\Contact
     {
         try {
             return new \WaffleTests\Commons\Serializer\Fixture\Contact(
